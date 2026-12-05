@@ -2,13 +2,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { openDb, defaultDbPath, type DB } from './db.ts';
 import { allMigrations } from './modules/index.ts';
-import {
-  addMember,
-  ensureStates,
-  ensureVerseStates,
-  upsertDeck,
-  upsertNote,
-} from './modules/scriptorium/index.ts';
 import { did, now, slugify } from './lib/ids.ts';
 import { setSecret } from './auth.ts';
 import { seedTasks } from './modules/tasks/seed.ts';
@@ -50,9 +43,6 @@ export function resolveFamilyConfigPath(): string {
 export function familyConfigPath(): string {
   return resolveFamilyConfigPath();
 }
-
-const VERSES = join(repoRoot(), 'data', 'family-verses.md');
-const CATECHISM = join(repoRoot(), 'data', 'family-catechism.md');
 
 export type SeedUser = {
   name: string;
@@ -220,65 +210,12 @@ export function parseCatechism(markdown: string): { heading: string; body: strin
   return out;
 }
 
-export function seedContent(db: DB): { verses: number; catechism: number } {
-  const members = readFamilyConfig().members;
-  const verseDeck = upsertDeck(
-    db,
-    'Family Verses',
-    'What the family is memorising together.',
-  );
-  const sections = parseSections(readFileSync(VERSES, 'utf8'));
-  sections.forEach((s, i) => {
-    upsertNote(db, verseDeck, {
-      reference: s.heading,
-      text: s.body.replace(/\s+/g, ' ').trim(),
-      kind: 'verse',
-      source: 'family-verses.md',
-      sort: i,
-    });
-  });
-
-  // The catechism file may legitimately be absent. It may NOT be present and
-  // silently parse to nothing — that swallowed a real bug the first time.
-  let catechism = 0;
-  let catechismRaw: string | null = null;
-  try {
-    catechismRaw = readFileSync(CATECHISM, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-  }
-  if (catechismRaw !== null) {
-    const qs = parseCatechism(catechismRaw);
-    if (qs.length === 0) {
-      throw new Error(`${CATECHISM} exists but no questions parsed out of it — check the format`);
-    }
-    const catDeck = upsertDeck(db, 'Catechism', 'Questions and answers.');
-    qs.forEach((s, i) => {
-      upsertNote(db, catDeck, {
-        prompt: s.heading,
-        text: s.body.replace(/\s+/g, ' ').trim(),
-        kind: 'basic',
-        source: 'family-catechism.md',
-        sort: i,
-      });
-      catechism++;
-    });
-    for (const u of members.filter((f) => f.deck)) addMember(db, catDeck, userId(u.name));
-  }
-
-  for (const u of members.filter((f) => f.deck)) {
-    addMember(db, verseDeck, userId(u.name));
-    ensureStates(db, userId(u.name));
-    ensureVerseStates(db, userId(u.name));
-  }
-
-  return { verses: sections.length, catechism };
-}
-
 export function seed(db: DB): { verses: number; catechism: number } {
   seedUsers(db);
-  return seedContent(db);
+  return { verses: 0, catechism: 0 };
 }
+
+export function seedContent(_db: DB): void {}
 
 // ── first-run credentials ────────────────────────────────────────────────────
 

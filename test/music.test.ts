@@ -26,10 +26,10 @@ export function musicApp() {
 afterEach(() => configureHomeAssistant(null));
 const item = { id: 'spotify:track:1234567890123456789012', type: 'track', title: 'Fixture song', subtitle: 'Fixture artist', art: null };
 
-test('Music occupies index 4, hearts are private, stable Spotify ids persist, and guests cannot enter', async () => {
+test('Music occupies index 3, hearts are private, stable Spotify ids persist, and guests cannot enter', async () => {
   const { app, call } = musicApp();
   try {
-    expect(MODULES[4]!.id).toBe('music');
+    expect(MODULES[3]!.id).toBe('music');
     expect(await call('/favorites', { item, saved: true })).toMatchObject({ favorites: [item] });
     expect(await call('/favorites', undefined, 'leo')).toEqual({ favorites: [] });
     expect(await call('/favorites', { item, saved: false })).toEqual({ favorites: [] });

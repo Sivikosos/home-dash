@@ -180,7 +180,7 @@ describe('stamps and scroll memory', () => {
 
   test('what navigation hands the region: direction, scroll target and motion per kind of move (§9.2, §9.3)', () => {
     // page-region is replaced in a child process so every afterCommit call is recorded as it was made.
-    const probe = Bun.spawnSync(['bun', '--eval', `
+    const probe = Bun.spawnSync([process.execPath, '--eval', `
       import { mock } from 'bun:test';
       const moves = [];
       mock.module('./client/src/page-region.tsx', () => ({ afterCommit: (move) => { moves.push(move); window.scrollTo(0, move.scrollTo); } }));
@@ -193,8 +193,8 @@ describe('stamps and scroll memory', () => {
       nav.install({ go });
       go('/owlery'); tab.scrollY = 600;
       go('/tasks');
-      go('/remembrall');
       go('/');
+      go('/calendar');
       go('/grocery');
       await tab.travel(-1);                         // the browser's own Back (the phone's edge swipe)
       await tab.travel(1);
@@ -209,9 +209,9 @@ describe('stamps and scroll memory', () => {
     expect(moves.map((m) => [m.direction, m.scrollTo, m.motion])).toEqual([
       ['forward', 0, true],    // / → /owlery: later in the bar
       ['back', 0, true],       // /owlery → /tasks: earlier in the bar
-      ['back', 0, true],       // /tasks → /remembrall
-      ['back', 0, true],       // /remembrall → /
-      ['forward', 0, true],    // / → /grocery: not a bar door
+      ['back', 0, true],       // /tasks → /: earliest in the bar
+      ['forward', 0, true],    // / → /calendar: later in the bar
+      ['forward', 0, true],    // /calendar → /grocery: not a bar door
       ['back', 0, false],      // a Back the app did not start plays no motion (ISC-49)
       ['forward', 0, false],
       ['forward', 0, true],
@@ -547,7 +547,7 @@ describe('upload hold', () => {
 });
 
 describe('restamp', () => {
-  const REDIRECTS = ['/admin', '/illuminator', '/calendar/keeper'];
+  const REDIRECTS = ['/admin', '/calendar/keeper'];
 
   test('after each of the redirects and HomeDoor\'s land, the entry keeps its token and index', () => {
     for (const door of [...REDIRECTS, '/a-door-nobody-may-open']) {
@@ -565,7 +565,7 @@ describe('restamp', () => {
   test('App.tsx: restamp() follows each pinned replaceState and HomeDoor\'s land; no pushState left in App', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
     const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', '\/'\);\n(\s*)(\S[^\n]*)/g)];
-    expect(wipes.length).toBe(3);
+    expect(wipes.length).toBe(2);
     for (const wipe of wipes) expect(wipe[2]).toBe('restamp();');
     expect(app).toContain("if (path !== '/') landRef.current();\n    restamp();");
     expect(app).toContain("<HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>");
@@ -1022,7 +1022,7 @@ describe('no-op where history.pushState is missing', () => {
   });
 
   test('importing the shell modules touches no window, document or history', () => {
-    const probe = Bun.spawnSync(['bun', '--eval', `
+    const probe = Bun.spawnSync([process.execPath, '--eval', `
       await import('./client/src/navigation.ts');
       await import('./client/src/page-region.tsx');
       console.log(typeof globalThis.window, typeof globalThis.document);

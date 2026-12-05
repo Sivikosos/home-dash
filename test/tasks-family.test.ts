@@ -69,12 +69,8 @@ test('habits carry real streaks and ordered due parts; zones and open work are g
   expect(teeth.streak).toBe(streakFor(app.db, taskById(app.db, teeth.id), girl, value.day));
   expect(teeth.parts).toEqual([{ part: 'morning', state: 'done' }, { part: 'evening', state: 'to_do' }]);
   expect(nora.habits.find(h => h.id === dual.id)).toBeDefined();
-  expect(nora.zones.find(z => z.id === dual.id)).toBeDefined();
-  expect(nora.zones.find(z => z.id === zone.id)?.parts).toEqual([
-    { part: 'morning', state: 'done' }, { part: 'afternoon', state: 'to_do' }, { part: 'evening', state: 'sent_back' },
-  ]);
   expect(nora.open.find(t => t.id === ordinary.id)).toMatchObject({ part: 'evening', sent_back: true });
-  expect(nora.open.some(t => [zone.id, dual.id, done.id, teeth.id].includes(t.id))).toBe(false);
+  expect(nora.open.some(t => [dual.id, done.id, teeth.id].includes(t.id))).toBe(false);
   const text = JSON.stringify(value);
   expect(text.length).toBeGreaterThan(1000);
   expect(text).not.toMatch(/worth|pin_hash|wall_session|audio|narration|token|secret|password/i);
@@ -91,7 +87,7 @@ test('family returns an empty list honestly when nothing is assigned', async () 
     const task = await (await call('Sam', `/api/m/tasks/tasks/${id}`, 'PATCH', { who: [] })).json();
     expect(task.id).toBe(id);
   }
-  expect((await payload(call)).lists.find(p => p.id === girl)).toMatchObject({ done: 0, total: 0, habits: [], zones: [], open: [] });
+  expect((await payload(call)).lists.find(p => p.id === girl)).toMatchObject({ done: 0, total: 0, habits: [], open: [] });
 });
 
 test('family follows recurrence, turns, completed one-offs, archives and disabled family members', async () => {
@@ -151,12 +147,12 @@ test('family cards render names, labelled part states, streaks, open work and ho
   for (const item of leo.items) await call('Leo', '/api/m/tasks/marks', 'POST', { task_id: item.id, part: item.part, done: true });
   const family = await payload(call);
   const eli = family.lists.find(p => p.name === 'Eli')!;
-  Object.assign(eli, { done: 0, total: 0, habits: [], zones: [], open: [] });
+  Object.assign(eli, { done: 0, total: 0, habits: [], open: [] });
   const render = () => renderToStaticMarkup(createElement(TasksFamilyView, { family, go: () => {} }));
   let html = render();
   expect(html.match(/class="card tasks-family-card"/g)).toHaveLength(4);
   for (const girl of family.lists) expect(html).toContain(girl.name);
-  expect(html).toContain('Habits'); expect(html).toContain('Zones'); expect(html).toContain('Open');
+  expect(html).toContain('Habits'); expect(html).toContain('Open');
   expect(html).toContain('Morning'); expect(html).toContain('Evening');
   expect(html).toContain('day streak'); expect(html).toContain('□'); expect(html).toContain('✓');
   expect(html).toContain('✓ All done today'); expect(html).toContain('Nothing due today');

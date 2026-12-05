@@ -541,7 +541,7 @@ describe('grocery kitchen panel lane', () => {
     // that is not the kiosk: WallDay is the only wall file that calls the
     // add route, and the shell, the home board and the other doors never do.
     const wallSource = (file: string) => readFileSync(join(ROOT, 'client/src/wall', file), 'utf8');
-    const others = ['WallPage.tsx', 'views/WallFamily.tsx', 'views/WallHouse.tsx', 'home/HomeBoard.tsx'].map(wallSource);
+    const others = ['WallPage.tsx', 'views/WallFamily.tsx', 'views/WallDayDoor.tsx', 'home/HomeBoard.tsx'].map(wallSource);
     expect(others.every((text) => text.length > 0)).toBe(true);
     expect(others.some((text) => text.includes('panelAddGroceryItem'))).toBe(false);
     expect(wallSource('views/WallDay.tsx').match(/panelAddGroceryItem/g)?.length).toBe(1);

@@ -316,7 +316,7 @@ export function WallWeek({ panel, now, visible }: WallWeekProps) {
     return coverBehind(layer.current, view, host);
   }, [sheet]);
 
-  const weather = panel.blocks.map?.weather;
+  const weather = panel.blocks.calendar?.weather;
   const dinner = panel.blocks.grocery?.dinner;
   const nowDate = new Date(now);
   const covered = !!model.cover;

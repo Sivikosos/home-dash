@@ -204,8 +204,6 @@ export const ADMIN_ROUTES: RouteProbe[] = [
   ['GET', '/api/admin/stats/log'],
   ['GET', '/api/admin/people'],
   ['POST', '/api/admin/people'],
-  ['GET', '/api/admin/illuminator'],
-  ['PATCH', '/api/admin/illuminator'],
   ['POST', '/api/admin/people/:id/secret'],
   ['POST', '/api/admin/people/:id/unlock'],
   ['PUT', '/api/admin/people/:id/grants'],
@@ -274,13 +272,6 @@ async function probe(
     authorization: `Bearer ${bearer}`,
   };
   const method = route.method;
-  // S5: this route intentionally accepts top-level user navigation only.
-  // Probe the declared handler conditions rather than a fetch-shaped request.
-  if (route.path === '/api/m/scriptorium/anki/open') {
-    headers['sec-fetch-dest'] = 'document';
-    headers['sec-fetch-mode'] = 'navigate';
-    headers['sec-fetch-user'] = '?1';
-  }
   let body: string | undefined;
   if (method !== 'GET' && method !== 'HEAD') {
     headers['content-type'] = 'application/json';
@@ -402,10 +393,7 @@ export async function sweep(): Promise<ReachResult> {
 
     const note = (row: Row): string => {
       if (row.member >= 500 || row.keeper >= 500) return '**crash**';
-      // Only Dad edits or deletes a shared card (ISC-712); the keeper token here is Alex's.
-      if (row.path === '/api/m/scriptorium/notes/:id' && (row.method === 'PATCH' || row.method === 'DELETE')) return "Dad's agent only";
       if (REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return "keeper's agent only";
-      if (row.path === '/api/m/scriptorium/anki/open') return 'human only in Anki Phase 1; Keeper status remains available';
       // Pat's voice doors (server/lib/pat.ts; test/pat-doors.test.ts pins that every `/voice` route calls the gate).
       if (row.path.startsWith('/api/m/') && row.path.endsWith('/voice')) return "Pat's own house token only";
       if (!REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return 'human only';

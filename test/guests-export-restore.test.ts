@@ -54,7 +54,7 @@ describe('ISC-378 guest export and restore', () => {
       glyph: '·',
       sort: 91,
     });
-    setGrants(live, guest.id, ['owlery', 'map']);
+    setGrants(live, guest.id, ['owlery', 'grocery']);
     const disabledAt = setDisabled(live, guest.id, true).disabled_at;
     expect(disabledAt).not.toBeNull();
 
@@ -69,7 +69,7 @@ describe('ISC-378 guest export and restore', () => {
     )?.[1];
     expect(nanaBlock).toContain('- role: guest');
     expect(nanaBlock).toContain('- standing: guest');
-    expect(nanaBlock).toContain('- access: map, owlery');
+    expect(nanaBlock).toContain('- access: grocery, owlery');
     expect(nanaBlock).toContain(`- disabled: ${disabledAt}`);
     expect(unassignedBlock).toContain('- standing: guest');
     expect(unassignedBlock).toContain('- access: —');
@@ -103,7 +103,7 @@ describe('ISC-378 guest export and restore', () => {
       birthday: guest.birthday,
       disabled_at: disabledAt,
     });
-    expect(listGrants(restored, guest.id)).toEqual(['map', 'owlery']);
+    expect(listGrants(restored, guest.id)).toEqual(['grocery', 'owlery']);
     expect(listGrants(restored, noAccessGuest.id)).toEqual([]);
     expect(
       restored
@@ -112,7 +112,7 @@ describe('ISC-378 guest export and restore', () => {
         )
         .all(),
     ).toEqual([
-      { user_id: guest.id, module_id: 'map' },
+      { user_id: guest.id, module_id: 'grocery' },
       { user_id: guest.id, module_id: 'owlery' },
     ]);
     expect(restored.query('PRAGMA foreign_key_check').all()).toEqual([]);

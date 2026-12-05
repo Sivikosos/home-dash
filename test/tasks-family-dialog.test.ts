@@ -26,15 +26,15 @@ test('family rows are individual buttons beside a separate parent-page link, and
   const family: TasksFamilyPayload = await (await call('Sam', '/api/m/tasks/family')).json();
   const before = JSON.stringify(family);
   const html = render(createElement(TasksFamilyView, { family, go: () => {}, onEdit: () => {} }));
-  const expected = family.lists.reduce((n, girl) => n + girl.habits.length + girl.zones.length + girl.open.length, 0);
+  const expected = family.lists.reduce((n, girl) => n + girl.habits.length + girl.open.length, 0);
   expect(expected).toBeGreaterThan(15);
   expect(html.match(/class="tasks-family-row/g)).toHaveLength(expected);
   expect(html.match(/<article class="card tasks-family-card"/g)).toHaveLength(4);
   const links = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m => m[0]);
   expect(links).toHaveLength(4);
   for (const link of links) expect(link).not.toMatch(/<button|<a\s[^>]*<a/);
-  expect(html).toContain('Living Room</span>');
-  expect(html).toContain('Edit Living Room zone for Leo');
+  expect(html).toContain('Living Room zone');
+  expect(html).toContain('Edit Living Room zone · Morning for Leo');
   expect(JSON.stringify(family)).toBe(before);
 });
 

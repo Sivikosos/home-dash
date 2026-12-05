@@ -27,7 +27,7 @@ test('a historical heart outside today\'s artwork allowlist exports unchanged an
     expect(JSON.parse(files.find(f => f.path === 'music/hearts.json')!.content!)).toEqual([{ user: 'leo', item: historical, at }]);
     expect(JSON.parse(files.find(f => f.path === 'music/home-speakers.json')!.content!)).toEqual([{ user: 'leo', room: 'media_player.retired_fixture' }]);
   } finally { app.db.close(); }
-  const result = Bun.spawnSync(['bun', 'server/export.ts'], {
+  const result = Bun.spawnSync([process.execPath, 'server/export.ts'], {
     cwd: join(import.meta.dir, '..'), timeout: 20000,
     env: { ...process.env, BURROW_DB: source, BURROW_MEDIA: join(folder, 'media'), BURROW_BACKUP: join(folder, 'snapshots'), BURROW_EXPORT: join(folder, 'export') },
   });

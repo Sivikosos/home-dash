@@ -119,10 +119,10 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
   });
 
   test('a panel from another house day carries no weather to the header (the one day rule, todaysPanel)', () => {
-    const panel = { today: '2026-11-21T21:30:00Z', blocks: { map: { weather: wx() } } } as unknown as WallPanel;
+    const panel = { today: '2026-11-21T21:30:00Z', blocks: { calendar: { weather: wx() } } } as unknown as WallPanel;
     const held = todaysPanel(panel, NOW)!;
-    expect((held.blocks.map as { weather?: MapWeather }).weather).toBeUndefined();
-    expect(html(createElement(HeaderWeather, { weather: (held.blocks.map as { weather?: MapWeather }).weather, now: NOW }))).toBe('');
+    expect((held.blocks.calendar as { weather?: MapWeather } | undefined)?.weather).toBeUndefined();
+    expect(html(createElement(HeaderWeather, { weather: (held.blocks.calendar as { weather?: MapWeather } | undefined)?.weather, now: NOW }))).toBe('');
   });
 
   test('a temperature the house did not send leaves the word alone', () => {

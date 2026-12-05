@@ -6,7 +6,6 @@ import { TodayCard } from './TodayCard.tsx';
 import { MusicCard } from './MusicCard.tsx';
 import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
-import { VerseCard } from './VerseCard.tsx';
 import { Dock } from './Dock.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { NoteSlip } from '../note/NoteSlip.tsx';
@@ -61,18 +60,17 @@ export function HomeBoard({
   const blocks = panel?.blocks;
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
-  const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
+  const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.calendar?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
-      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
+      <WallHeader now={now} lost={lost} weather={blocks?.calendar?.weather} places={shown} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
-      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
+      <MusicCard rooms={blocks?.music?.rooms} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} />
     </div>
     </WallPlacesShown.Provider>

@@ -1,6 +1,4 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { ankiMark } from './modules/scriptorium/anki-state.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
@@ -31,7 +29,6 @@ import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
-import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
@@ -57,7 +54,6 @@ export const MEDIA_GATES: {
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
   { module: 'owlery', may: mayHearVoice },
-  { module: 'scriptorium', may: maySeeCardMedia },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';
@@ -341,9 +337,6 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     return json({
       user: {
         id, name, glyph, role, slug,
-        ...(studySwitched(db)
-          ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
-          : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
       },
       nav: navigation(MODULES, {
         admin: isAdmin(actor),
@@ -432,7 +425,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       panelBody = async <T>() => stroke as unknown as T;
     } else if (
       isDemoMode() &&
-      modId === 'map' &&
+      modId === 'calendar' &&
       req.method === 'POST' &&
       (subPath === '/timers/start' || subPath === '/timers/cancel')
     ) {

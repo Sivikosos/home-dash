@@ -82,9 +82,8 @@ function panel(extra: { blocks?: Record<string, unknown>; today?: string } = {})
     today: extra.today ?? NOW.toISOString(),
     blocks: {
       calendar: calendar([event('a', 'Lunch out', -150), event('b', "Cora's piano lesson", 60), event('c', 'Delia and Mama swim', 120), event('d', 'Board game evening', 240), event('e', 'Evening walk', 300)],
-        { countdowns: [{ id: 'c1', label: 'Lake trip', date: '2026-11-26', days_left: 4, words: '4 days', auto: false }] }),
+        { countdowns: [{ id: 'c1', label: 'Lake trip', date: '2026-11-26', days_left: 4, words: '4 days', auto: false }], weather: { now: { condition: 'partlycloudy', temperature: 61.4, unit: '°F', observed_at: at(-20).toISOString(), stale: false }, forecast: [{ day: DAY, condition: 'partlycloudy', high: 64, low: 45 }], forecast_at: at(-25).toISOString() } }),
       grocery: { items: [], dinner: [{ day: DAY, dish: 'Potato soup' }] },
-      map: { weather: { now: { condition: 'partlycloudy', temperature: 61.4, unit: '°F', observed_at: at(-20).toISOString(), stale: false }, forecast: [{ day: DAY, condition: 'partlycloudy', high: 64, low: 45 }], forecast_at: at(-25).toISOString() } },
       owlery: { flights: [], broadcasts: [], note: NOTE },
       tasks: board,
       pensieve: { status: 'ok', asOf: at(-60).toISOString(), slides: SLIDES, people: PEOPLE, front: { rest: { ...REST_DEFAULT }, live: [] } },
@@ -137,9 +136,8 @@ describe('when it is up', () => {
       expect(run(held, after, 299).phase, hold).toBe('board');
       expect(run(held, after, 300).phase, hold).toBe('front');
     }
-    // A door, the memories viewer and Zone Mode's takeover (which moves the wall to FAMILY) all leave home,
-    // and the shell draws the front page only on home with the viewer closed (asserted in "opens").
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
+    // A door and the memories viewer leave home, and the shell draws the front page only on home
+    // with the viewer closed (asserted in "opens").
     const page = source(`${FRONT_DIR}/FrontPage.tsx`);
     expect(page).toContain('const held = useWallHeld();');
     expect(page).toContain('ringing: timers.ringing');
@@ -334,8 +332,7 @@ describe('when it is up', () => {
     // Pat and a ring are told at once, not at the next second; a new timer id is an arrival.
     expect(page).toContain('}, [patActive, held, timers.ringing]);');
     expect(page).toContain("dispatch({ kind: 'arrival', at: Date.now() })");
-    // Zone Mode's takeover moves the wall to FAMILY, and the shell unmounts the front page off home.
-    expect(source('client/src/wall/views/auto-view.ts')).toContain('the wall is on FAMILY');
+    // Pat and timers' cards are drawn after the front page, over it.
     // Pat and the timers' cards are drawn after the front page, over it.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell.indexOf('<FrontPage ')).toBeLessThan(shell.indexOf('<PatLayer />'));

@@ -25,7 +25,7 @@ const idleHouse = () => house([
   room(kids_2, 'Kids 2', { state: 'Offline', playable: false, reason: "Not answering · check it's plugged in" }),
 ]);
 const live = (state: WallMusicState | null, extra: Partial<WallMusic> = {}): WallMusic => ({ state, busy: false, problem: '', question: null, run: () => {}, ...extra });
-const card = (state: WallMusicState | null) => renderToStaticMarkup(createElement(MusicCard, { map: null, busy: false, problem: '', onMedia: () => {}, music: live(state) }));
+const card = (state: WallMusicState | null) => renderToStaticMarkup(createElement(MusicCard, { rooms: undefined, busy: false, problem: '', onMedia: () => {}, music: live(state) }));
 
 test('now playing: a group shows once by its leader with its title, and the card reads the speakers every 4 s', () => {
   expect(WALL_MUSIC_POLL_MS).toBeLessThan(5_000);

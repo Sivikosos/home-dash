@@ -37,6 +37,16 @@ export function musicWidget(db: DB, user: string) {
   const target = targetRoom(db, user);
   return { room: target ? roomState(currentHomeAssistant(), target) : null };
 }
+
+/** The rooms shown on the wall home board music card. */
+export function musicPanelRooms() {
+  const client = currentHomeAssistant();
+  if (!client) return [];
+  return Object.keys(ROOM_NAMES).map(id => {
+    const r = roomState(client, id);
+    return { id: r.id, name: r.name, state: r.state as 'Offline' | 'TV audio' | 'Playing' | 'Paused' | 'Idle', playable: r.playable, reason: r.reason, title: r.title, artist: r.artist, volume: r.volume, members: r.members, group_names: r.group_names };
+  });
+}
 export async function roomView(db: DB, user: string) {
   const client = await sharedHomeAssistant();
   const players = client ? await pairedMusicPlayers(client) : new Map<string, string>();

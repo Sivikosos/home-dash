@@ -372,7 +372,7 @@ describe('carries: each block its faces, each day its weather and its dinner (IS
   const panel = (withDays: boolean) => ({
     today: '',
     blocks: {
-      map: withDays ? { weather: { now: null, forecast: [{ day: '2026-11-25', condition: 'rainy', high: 54, low: 45 }], forecast_at: new Date(NOW - 20 * 60_000).toISOString() } } : undefined,
+      calendar: withDays ? { weather: { now: null, forecast: [{ day: '2026-11-25', condition: 'rainy', high: 54, low: 45 }], forecast_at: new Date(NOW - 20 * 60_000).toISOString() } } : undefined,
       grocery: withDays ? { needs: 0, dinner: [{ day: '2026-11-25', dish: 'Pancakes' }] } : undefined,
     },
   }) as unknown as WallPanel;

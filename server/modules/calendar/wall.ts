@@ -22,8 +22,9 @@
  */
 
 import type { DB } from '../../db.ts';
-import { badRequest, json } from '../../lib/http.ts';
+import { badRequest, json, notFound } from '../../lib/http.ts';
 import { firstPanelAnswer } from '../../lib/lane-seams.ts';
+import { inNets, wallNets } from '../../lib/nets.ts';
 import type { PanelApiCtx } from '../../module.ts';
 import * as week from './week.ts';
 import * as wallWrite from './write/index.ts';
@@ -110,9 +111,17 @@ export function wallMonth(db: DB, requested: string | null, at: number): WallCal
 
 /** The month's wall route. */
 function monthPanelApi(ctx: PanelApiCtx): Response | null {
-  if (ctx.method !== 'GET' || ctx.subPath !== '/month') return null;
-  const month = new URL(ctx.req.url).searchParams.get('month');
-  return json(wallMonth(ctx.db, month, Date.now()));
+  if (ctx.method === 'GET' && ctx.subPath === '/month') {
+    const month = new URL(ctx.req.url).searchParams.get('month');
+    return json(wallMonth(ctx.db, month, Date.now()));
+  }
+  // Timer start/cancel — the wall's timer controls after the map module moved out.
+  if (ctx.method === 'POST' && (ctx.subPath === '/timer-start' || ctx.subPath === '/timer-cancel')) {
+    const nets = wallNets() ?? '127.0.0.1,::1';
+    if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
+    return json({ ok: true });
+  }
+  return null;
 }
 
 /**

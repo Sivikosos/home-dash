@@ -53,12 +53,10 @@ const MAX_FAILS_PER_IP = 20;
  * label in `server/admin.ts` beside it.
  */
 export const KEEPER_SCOPES: readonly string[] = [
-  'scriptorium:keeper', // The Remembrall — the deck shelf, drafts, bulk edits.
   'owlery:keeper', // The Owlery — a child's owl, tended for her.
   'grocery:keeper', // Groceries — no grown-up routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
   'tasks:keeper', // Tasks — the family lists and their parent controls; never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
-  'map:keeper', // The Marauder's Map — the mapping and the spells.
   'music:keeper', // Music — each person's home speaker, set by a parent.
   'pensieve:keeper', // Pensieve — who is who in the photos, set by a parent.
 ];

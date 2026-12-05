@@ -11,7 +11,6 @@ import { claimOwl, openLetter, sendLetter } from '../server/modules/owlery/index
 import { markSeen, perchFor } from '../server/perch.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
 import { seedUsers, userId } from '../server/seed.ts';
-import { GUIDED_TABLES } from './guided-records-fixture.ts';
 
 let tmp: string;
 type App = ReturnType<typeof createApp>;
@@ -291,19 +290,9 @@ describe('the Perch letter half and schema', () => {
       .all()
       .map((row) => row.name);
     expect(tables.length).toBeGreaterThan(0);
-    const guidedCounts = countOf(db);
-    for (const table of GUIDED_TABLES) {
-      expect(tables).toContain(table);
-      expect(NOT_IN_THE_EXPORT[table]).toBeUndefined();
-      expect(guidedCounts[table]).toBe(db.query<{ n: number }, []>(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n);
-    }
     expect(tables).toEqual([
       '_migrations',
       'agent_tokens',
-      'ai_settings',
-      'anki_deleted_notes',
-      'anki_publication',
-      'anki_switch',
       'audit_log',
       'bell_seen',
       'calendar_countdown_hidden',
@@ -313,22 +302,10 @@ describe('the Perch letter half and schema', () => {
       'calendar_wall_events',
       'calendar_wall_setting',
       'calendar_wall_writes',
-      'cards',
-      'deck_members',
-      'decks',
-      'draft_sets',
       'grocery_dinners',
       'grocery_item_requests',
       'grocery_items',
-      'guided_barriers',
-      'guided_days',
-      'guided_events',
-      'guided_passages',
-      'guided_sessions',
       'login_attempts',
-      'map_dog_sightings',
-      'map_entities',
-      'map_spells',
       'media',
       'module_grants',
       'music_hearts',
@@ -336,7 +313,6 @@ describe('the Perch letter half and schema', () => {
       'music_last_room',
       'music_play_records',
       'music_recents',
-      'notes',
       'owlery_care',
       'owlery_letters',
       'owlery_note_sheets',
@@ -347,29 +323,6 @@ describe('the Perch letter half and schema', () => {
       'pensieve_front',
       'pensieve_people',
       'pensieve_sync',
-      'review_state',
-      'reviews',
-      'scheduler_params',
-      'scheduler_prefs',
-      'scriptorium_actions',
-      'scriptorium_answers',
-      'scriptorium_card_state',
-      'scriptorium_cards',
-      'scriptorium_deck_members',
-      'scriptorium_deck_options',
-      'scriptorium_decks',
-      'scriptorium_finished_days',
-      'scriptorium_meaning_drafts',
-      'scriptorium_note_media',
-      'scriptorium_notes',
-      'scriptorium_params',
-      'scriptorium_person_limits',
-      'scriptorium_pile_saves',
-      'scriptorium_switch',
-      'scriptorium_undo',
-      'scriptorium_undo_options',
-      'scriptorium_undo_state',
-      'scriptorium_verses',
       'sessions',
       'tasks_events',
       'tasks_koin',
@@ -388,7 +341,6 @@ describe('the Perch letter half and schema', () => {
       'tasks_zone_sessions',
       'tasks_zone_settings',
       'users',
-      'verse_state',
       'wellness_daily',
     ]);
     expect(NOT_IN_THE_EXPORT.bell_seen).toContain('transient read-position state');

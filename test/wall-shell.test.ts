@@ -7,14 +7,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createAnswerOrder } from '../client/src/answer-order.ts';
-import type { MapDevice, MapPanelBlock, TasksBoard } from '../client/src/api.ts';
-import type { WallDoor, WallPanel, WallViewHostProps } from '../client/src/wall/contract.ts';
+import type { TasksBoard } from '../client/src/api.ts';
+import type { WallDoor, WallPanel } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
 import { TasksCard } from '../client/src/wall/home/TasksCard.tsx';
-import { createWallHouseMap } from '../client/src/wall/views/WallHouse.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
-import { runWallMedia } from '../client/src/wall/WallPage.tsx';
 
 const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 
@@ -69,72 +66,14 @@ describe('ISC-19 saved tick: the read after a save goes out at once', () => {
   });
 });
 
-describe('ISC-196 command answer: THE HOUSE takes the answer to a command the home board sent', () => {
-  const SPEAKER = 'media_player.fixture_kitchen';
-  const speaker = (state: string) => ({ entity_id: SPEAKER, kind: 'media', room: 'kitchen', floor: 1, x: 1, y: 1, hero: 0, room_x: null, room_y: null, display_name: 'Kitchen speaker', state }) as MapDevice;
-  const block = (state: string) => ({ dogs: { room: null, at: null, mode: 'den' }, spells: [], spellZones: [], roomArt: {}, floors: [], devices: [speaker(state)] }) as unknown as MapPanelBlock;
-
-  test('command answer: Pause on home, THE HOUSE opened before it returns with a Map read in flight, shows paused', async () => {
-    // The panel on screen was read at `panelAsked`; THE HOUSE opens from it and its own Map read goes out.
-    const panelAsked = createAnswerOrder().ask();
-    let state: MapPanelBlock | null = block('playing');
-    const reads: ((block: MapPanelBlock) => void)[] = [];
-    const house = createWallHouseMap({
-      read: () => new Promise<MapPanelBlock>((resolve) => { reads.push(resolve); }),
-      setState: (action) => { state = typeof action === 'function' ? action(state) : action; },
-      setProblem: () => {},
-      setBusy: () => {},
-      live: () => true,
-    }, panelAsked);
-    const inFlight = house.refresh();
-    expect(reads).toHaveLength(1);
-
-    // Pause comes back from the house, handed on as the shell hands it: the panel patched at its read's
-    // number, and the speaker itself numbered as it arrived.
-    // Both are set inside the callbacks below; `null as T` keeps their declared type at every later read.
-    let handed = null as WallViewHostProps['houseAnswer'];
-    let patched = null as MapPanelBlock | null;
-    await runWallMedia({
-      command: async () => ({ ok: true, entity: speaker('paused') }),
-      accepted: () => {},
-      showEntity: (entity) => { patched = block(entity.state); handed = { device: entity, at: createAnswerOrder().ask() }; },
-      setBusy: () => {},
-      setProblem: () => {},
-      reload: async () => {},
-    });
-    // The patched panel carries its read's number, older than THE HOUSE's own read, so it is refused: that alone left Playing.
-    house.fromPanel(patched!, panelAsked);
-    expect(state!.devices[0]!.state).toBe('playing');
-    house.answered(handed!.device, handed!.at);
-    expect(state!.devices[0]!.state).toBe('paused');
-
-    // The Map read asked before the answer lands later with the house as it was: it is not shown.
-    reads[0]!(block('playing'));
-    await inFlight;
-    expect(state!.devices[0]!.state).toBe('paused');
-    // A read asked after the answer is newer, and is shown.
-    house.fromPanel(block('playing'), createAnswerOrder().ask());
-    expect(state!.devices[0]!.state).toBe('playing');
-  });
-
-  test('command answer: the shell numbers the answer as it arrives and hands it to the door host, and THE HOUSE takes it', () => {
-    const page = source('client/src/wall/WallPage.tsx');
-    expect(page).toMatch(/setHouseAnswer\(\{ device: entity, at: [a-zA-Z]+\.ask\(\) \}\)/);
-    expect(page).toContain('houseAnswer={houseAnswer}');
-    expect(source('client/src/wall/views/WallViewHost.tsx')).toContain('answer={houseAnswer}');
-    expect(source('client/src/wall/views/WallHouse.tsx')).toContain('map.answered(answer.device, answer.at)');
-  });
-});
 
 describe('ISC-197 cold start: a door opened before the house has answered', () => {
   const host = (view: WallDoor, panel: WallPanel | null) =>
     renderToStaticMarkup(createElement(WallViewHost, { view, panel, reload: async () => {}, onHome: () => {}, focusPerson: null }));
-  // What each door draws of its own once it is open: THE DAY's Month page and
-  // THE HOUSE's Map read the house themselves; FAMILY's pages are its own.
-  const OWN: Record<WallDoor, string> = { day: 'wall-month-body', family: 'wall-family', house: 'wall-house' };
+  const OWN: Record<WallDoor, string> = { day: 'wall-month-body', family: 'wall-family' };
 
   test('cold start: with no panel yet, every door opens its own screen and starts its own reads, never a loading line', () => {
-    for (const view of ['day', 'family', 'house'] as const) {
+    for (const view of ['day', 'family'] as const) {
       const html = host(view, null);
       expect(html).not.toContain('Reading the house');
       expect(html).toContain(OWN[view]);

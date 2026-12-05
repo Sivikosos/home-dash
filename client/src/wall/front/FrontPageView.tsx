@@ -216,8 +216,8 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const edition = frontEdition(now);
 
   // The head's ears: the weather, held while the wall has lost the house; the clock and the edition.
-  const sky = lost ? null : currentWeather(blocks?.map?.weather, now);
-  const today = lost ? null : forecastFor(blocks?.map?.weather, day, now);
+  const sky = lost ? null : currentWeather(blocks?.calendar?.weather, now);
+  const today = lost ? null : forecastFor(blocks?.calendar?.weather, day, now);
   const weatherHeld = sky === null;
 
   // The day ahead, held unless the calendar is today's and in step.

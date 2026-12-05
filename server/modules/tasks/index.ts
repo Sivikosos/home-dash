@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BurrowModule, Ctx, PanelApiCtx } from '../../module.ts';
 import type { DB } from '../../db.ts';
-import { actorPerson, actorRef, boundKeeper, getUser, keeperPerson } from '../../actor.ts';
+import { actorPerson, actorRef, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { namePeople } from '../../lib/guests.ts';
 import { badRequest, forbidden, HttpError, json, notFound, matchPath } from '../../lib/http.ts';
@@ -10,7 +10,7 @@ import { isProvidedHabit } from '../../daily-habits.ts';
 import { now, sha256 } from '../../lib/ids.ts';
 import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
-import { assigned, currentPart, definitionOn, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
+import { assigned, currentPart, occurrenceDefinition, occurrenceVersion, dueFor, editedTask, eventsFor, family, folded, listFor, objectBody, person, saveTask, streakFor, taskById, taskParts, tasksIn, todayKey, type Part } from './model.ts';
 import { seedTasks } from './seed.ts';
 import { openWall, setPin, wallActor } from './pin.ts';
 import { readAloud } from './prefs.ts';
@@ -22,8 +22,6 @@ import { koinBoardOf, koinStory } from './koin-wall.ts';
 import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
 import { earnsKoin } from './koin-pay.ts';
 import { inNets } from '../../lib/nets.ts';
-import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
-const ZONE_ACTIONS: readonly ZoneAction[] = ['start', 'stop', 'restart', 'extend'];
 
 function parent(ctx: Ctx): string {
   if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:keeper'))
@@ -32,12 +30,6 @@ function parent(ctx: Ctx): string {
   if (!live || live.disabled_at || live.role !== 'admin')
     throw forbidden('that one is for grown-ups');
   return id;
-}
-/** A parent, or a parent's bound agent carrying tasks:keeper and tasks:write, can work the zone controls. */
-function zoneControllable(ctx: Ctx): boolean {
-  if (ctx.actor.kind === 'agent' && !ctx.actor.scopes.includes('tasks:write'))
-    return false;
-  try { parent(ctx); return true; } catch { return false; }
 }
 function viewer(ctx: Ctx, asked?: unknown): string {
   const id = actorPerson(ctx.actor);
@@ -78,7 +70,6 @@ function familyPayload(ctx: Ctx) {
   const listed = [...all.filter(p => p.role === 'member'), ...all.filter(p => p.role !== 'member' && p.items.length > 0)];
   return { day, current_part: currentPart(at), lists: listed.map(({ id, name, glyph, items }) => {
     type Item = typeof items[number];
-    const isZone = (item: Item) => / zone$/i.test(item.name);
     const group = (selected: Item[]) => {
       const groups = new Map<string, { id: string; name: string; picture: string; parts: { part: Part; state: Item['state'] }[] }>();
       // listFor prioritises open/current parts; restore chronological order within a task.
@@ -98,8 +89,7 @@ function familyPayload(ctx: Ctx) {
         // A habit another module keeps carries where it lives; a parent opens it there, never in the task editor.
         return { ...task, streak: 'streak' in item ? item.streak ?? 0 : 0, href: item.href };
       }),
-      zones: group(items.filter(isZone)),
-      open: items.filter(item => !item.done && !item.habit && !isZone(item)).map(item => ({ id: item.id, name: item.name, picture: item.picture, part: item.part, sent_back: item.state === 'sent_back' })),
+      open: items.filter(item => !item.done && !item.habit).map(item => ({ id: item.id, name: item.name, picture: item.picture, part: item.part, sent_back: item.state === 'sent_back' })),
     };
   }) };
 }
@@ -171,38 +161,6 @@ function mark(ctx: Ctx, b: Record<string, unknown>, kind: 'mark' | 'step' | 'sen
   settleKoin(ctx.db, { task, user, day, part, eventSeq: event, by, actor: actorRef(ctx.actor), via: koinVia(ctx) });
   return { user, task_id: task.id, ...todayPayload(ctx.db, user) };
 }
-/**
- * A parent's Done beside a girl (C47; the API and the wall behind a parent
- * wall session): every zone of hers still open in the session, ticked in one
- * transaction through the same `mark` a girl's own tick uses, as by that
- * parent, each with its ordinary `tasks.mark` audit row; then the same
- * `zoneAfterMark`, so her finish, the sweep and the lock lifting follow as
- * from her own ticks. Nothing open answers ok with no change. The route
- * handler writes the `tasks.zone.done` row itself (ISC-122).
- */
-function zoneGirlTick(ctx: Ctx, girl: string): ZoneGirlOpen {
-  const result = ctx.db.transaction(() => {
-    parent(ctx);
-    const target = zoneGirlOpen(ctx.db, girl);
-    if (!target.ok) return target;
-    for (const item of target.open) {
-      const marked = mark(ctx, { task_id: item.task_id, user_id: girl, day: target.day, part: item.part, done: true }, 'mark');
-      audit(ctx.db, ctx.actor, 'tasks.mark', marked.task_id, { for: marked.user, day: target.day, part: item.part });
-    }
-    return target;
-  }).immediate();
-  if (result.ok && result.open.length)
-    zoneAfterMark(ctx.db, ctx.actor);
-  return result;
-}
-const zoneDoneMeta = (caller: ZoneCaller, girl: string, result: ZoneGirlOpen) =>
-  ({ via: caller.via, label: caller.label, for: girl, ticked: result.ok ? result.open.length : 0, result: result.ok ? 'ok' : result.result });
-async function zoneDoneAnswer(db: DB, result: ZoneGirlOpen): Promise<ZoneControlResponse> {
-  if (!result.ok)
-    return result;
-  await zoneBriefly(db);
-  return { ok: true, view: zoneView(db, true) };
-}
 const routes: BurrowModule['routes'] = [
   { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
   { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
@@ -238,53 +196,8 @@ const routes: BurrowModule['routes'] = [
   ...(['mark', 'step', 'send_back'] as const).map(kind => ({ method: 'POST' as const, path: kind === 'mark' ? '/marks' : kind === 'step' ? '/steps' : '/send-backs', scope: 'tasks:write', ...(kind === 'send_back' ? { admin: true } : {}), handler: async (ctx: Ctx) => {
       const b = objectBody(await ctx.body());
       const marked = ctx.db.transaction(() => { const result = mark(ctx, b, kind); audit(ctx.db, ctx.actor, `tasks.${kind}`, result.task_id, { for: result.user, day: b.day ?? todayKey(), part: b.part ?? 'anytime' }); return result; }).immediate();
-      // A running Zone Mode hears every check: a finish, an un-finish, or the sweep.
-      zoneAfterMark(ctx.db, ctx.actor);
       return marked;
     } })),
-  // ── Zone Mode (Phase 48) ──
-  { method: 'GET', path: '/zone-mode', scope: 'tasks:read', handler: ctx => { viewer(ctx); return zoneView(ctx.db, zoneControllable(ctx)); } },
-  ...ZONE_ACTIONS.map(action => ({ method: 'POST' as const, path: `/zone-mode/${action}`, scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneControl(ctx.db, action, caller);
-      audit(ctx.db, ctx.actor, `tasks.zone.${action}`, result.ok ? result.session_id : null, { via: caller.via, label: caller.label, result: result.ok ? 'ok' : result.result });
-      if (!result.ok)
-        return result;
-      await zoneBriefly(ctx.db);
-      return { ok: true, view: zoneView(ctx.db, true) };
-    } })),
-  // The house lock (F6): a parent lifts it, the same parent-only rules and audit as the four controls.
-  { method: 'POST', path: '/zone-mode/unlock', scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneUnlock(ctx.db, caller);
-      audit(ctx.db, ctx.actor, 'tasks.zone.unlock', result.ok ? result.session_id : null, { via: caller.via, label: caller.label, result: result.ok ? 'ok' : result.result });
-      if (!result.ok)
-        return result;
-      await zoneBriefly(ctx.db);
-      return { ok: true, view: zoneView(ctx.db, true) };
-    } },
-  // A parent marks a girl done (C47): the same parent-only rules, via and audit as the controls.
-  { method: 'POST', path: '/zone-mode/girls/:user_id/done', scope: 'tasks:write', admin: true, handler: async (ctx: Ctx) => {
-      const by = parent(ctx), b = objectBody(await ctx.body({ optional: true }));
-      if (Object.keys(b).some(k => k !== 'via'))
-        throw badRequest('the only zone mode choice is via');
-      const girl = person(ctx.db, ctx.params.user_id), caller = zoneCaller(ctx.actor, by, getUser(ctx.db, by)!.name, b.via);
-      const result = zoneGirlTick(ctx, girl);
-      audit(ctx.db, ctx.actor, 'tasks.zone.done', result.ok ? result.session_id : null, zoneDoneMeta(caller, girl, result));
-      return zoneDoneAnswer(ctx.db, result);
-    } },
-  { method: 'GET', path: '/zone-mode/settings', scope: 'tasks:read', admin: true, handler: ctx => { parent(ctx); return zoneSettings(ctx.db); } },
-  { method: 'PATCH', path: '/zone-mode/settings', scope: 'tasks:write', admin: true, handler: async (ctx) => {
-      parent(ctx);
-      const b = objectBody(await ctx.body());
-      return ctx.db.transaction(() => { parent(ctx); const saved = saveZoneSettings(ctx.db, b, zoneNow(ctx.db)); audit(ctx.db, ctx.actor, 'tasks.zone.settings', null, { via: ctx.actor.kind === 'agent' ? 'agent' : 'home', fields: Object.keys(b).sort() }); return saved; }).immediate();
-    } },
   { method: 'POST', path: '/pardons', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       const by = parent(ctx), b = objectBody(await ctx.body());
       refuseProvided(b.task_id);
@@ -344,44 +257,6 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     const opened = await openWall(ctx.db, person(ctx.db, b.user_id), b.pin);
     audit(ctx.db, { kind: 'anon', scopes: [] }, 'tasks.wall.open', String(b.user_id), { state: opened.state });
     return json(opened);
-  }
-  // Zone Mode on the wall: anyone at the wall sees the scoreboard; only a
-  // PARENT wall session works the four controls, recorded as via 'wall'.
-  const zone = /^\/zone-mode(?:\/(start|stop|restart|extend|unlock))?$/.exec(ctx.subPath);
-  if (zone && ctx.method === 'GET' && !zone[1]) {
-    let parentHere = false;
-    if (ctx.req.headers.get('x-burrow-wall-session')) {
-      try { parentHere = wallActor(ctx.db, ctx.req).parent; } catch { parentHere = false; }
-    }
-    return json(zoneView(ctx.db, parentHere));
-  }
-  if (zone && ctx.method === 'POST' && zone[1]) {
-    const action = zone[1] as ZoneAction | 'unlock', wall = wallActor(ctx.db, ctx.req);
-    if (!wall.parent || wall.actor.kind !== 'user' || wall.actor.user.role !== 'admin')
-      throw forbidden('a parent opens zone mode on the wall');
-    const caller = zoneCaller(wall.actor, wall.actor.user.id, wall.actor.user.name, undefined, true);
-    const result = action === 'unlock' ? zoneUnlock(ctx.db, caller) : zoneControl(ctx.db, action, caller);
-    audit(ctx.db, wall.actor, `tasks.zone.${action}`, result.ok ? result.session_id : null, { via: 'wall', label: caller.label, result: result.ok ? 'ok' : result.result });
-    if (!result.ok)
-      return json(result);
-    await zoneBriefly(ctx.db);
-    return json({ ok: true, view: zoneView(ctx.db, true) });
-  }
-  // A parent wall session marks a girl done (C47), recorded as via 'wall'.
-  const girlDone = /^\/zone-mode\/girls\/([^/]+)\/done$/.exec(ctx.subPath);
-  if (girlDone && ctx.method === 'POST') {
-    const wall = wallActor(ctx.db, ctx.req);
-    if (!wall.parent || wall.actor.kind !== 'user' || wall.actor.user.role !== 'admin')
-      throw forbidden('a parent opens zone mode on the wall');
-    const b = objectBody(await ctx.body({ optional: true }));
-    if (Object.keys(b).length)
-      throw badRequest('a child is marked done with no other choice');
-    const girl = person(ctx.db, decodeURIComponent(girlDone[1]!));
-    const caller = zoneCaller(wall.actor, wall.actor.user.id, wall.actor.user.name, undefined, true);
-    const wallCtx: Ctx = { db: ctx.db, actor: wall.actor, req: ctx.req, url: new URL(ctx.req.url), ip: ctx.ip, params: { user_id: girl }, body: async <T>() => ({}) as T };
-    const result = zoneGirlTick(wallCtx, girl);
-    audit(ctx.db, wall.actor, 'tasks.zone.done', result.ok ? result.session_id : null, zoneDoneMeta(caller, girl, result));
-    return json(await zoneDoneAnswer(ctx.db, result));
   }
   // Burrow Koin's shop behind her PIN (release G4). Asking is the one wall write: it answers only the
   // wall's own networks (BURROW_WALL_NETS, refused while unset; app.ts has already refused the public
@@ -461,9 +336,7 @@ export const tasks: BurrowModule = { id: 'tasks', title: 'Tasks', nav: { label: 
     const isParent = !!u && !u.disabled_at && u.role === 'admin';
     return isParent ? { ...base, koin_asks_waiting: parentAsks(db, today.getTime()).waiting.length } : base;
   }, panel: ({ db, today }) => board(db, today.getTime()), panelApi, exportContent: exportTasks, restore: restoreTasks,
-  // Zone Mode's clock, rebuilt from the database (C15). Unref'd: it never holds the process open.
-  start: (db: DB) => startZoneClock(db) };
-export type { ZoneModeView, ZoneSettings, ZoneControlResponse } from './zone.ts';
+};
 export type TasksKeeperPayload = ReturnType<typeof keeperPayload>;
 export type TasksFamilyPayload = ReturnType<typeof familyPayload>;
 export type TasksRecordPayload = ReturnType<typeof recordPayload>;

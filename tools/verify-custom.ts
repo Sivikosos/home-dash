@@ -30,14 +30,12 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
-import { ROOMS } from '../server/modules/map/rooms.ts';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import { normalizeFamilyRole } from '../server/seed.ts';
 
 const REPO_ROOT = resolve(import.meta.dir, '..');
 
 export interface VerifyIssue {
-  check: 'family' | 'map' | 'css' | 'media' | 'agents' | 'tsc';
+  check: 'family' | 'css' | 'media' | 'agents' | 'tsc';
   message: string;
 }
 
@@ -139,55 +137,6 @@ export function verifyFamilyJson(familyPath?: string, rootDir = REPO_ROOT): Veri
   if (existsSync(localPath)) {
     issues.push(...validateSingleFamilyFile(localPath, 'data/family.local.json'));
   }
-  return issues;
-}
-
-export function verifyMapRooms(extraRoomIds: string[] = [], rootDir = REPO_ROOT): VerifyIssue[] {
-  const issues: VerifyIssue[] = [];
-  const planRooms = (MAP_PLAN as any)?.rooms ?? {};
-  const roomIdsInList = new Set(ROOMS.map((r) => r.id));
-
-  const targets = [
-    ...ROOMS.map((r) => r.id),
-    ...extraRoomIds,
-  ];
-
-  if (targets.length === 0) {
-    issues.push({ check: 'map', message: 'ROOMS in server/modules/map/rooms.ts is empty' });
-  }
-
-  for (const id of targets) {
-    if (!roomIdsInList.has(id)) {
-      issues.push({ check: 'map', message: `Room "${id}" is not registered in ROOMS (server/modules/map/rooms.ts)` });
-    }
-    const geom = planRooms[id];
-    if (!geom) {
-      issues.push({ check: 'map', message: `Room "${id}" is missing geometry in MAP_PLAN.rooms (server/modules/map/plan.ts)` });
-    } else {
-      if (geom.floor !== 1 && geom.floor !== 2) {
-        issues.push({ check: 'map', message: `Room "${id}" has invalid floor "${String(geom.floor)}" in MAP_PLAN` });
-      }
-      if (typeof geom.center?.x !== 'number' || typeof geom.center?.y !== 'number') {
-        issues.push({ check: 'map', message: `Room "${id}" is missing numeric center.{x,y} in MAP_PLAN` });
-      }
-    }
-    const svgPath = join(rootDir, 'client', 'public', 'map', 'plan', 'rooms', `${id}.svg`);
-    if (!existsSync(svgPath)) {
-      issues.push({
-        check: 'map',
-        message: `Room "${id}" is missing SVG file at client/public/map/plan/rooms/${id}.svg`,
-      });
-    } else {
-      const content = readFileSync(svgPath, 'utf8');
-      if (!content.includes('<svg')) {
-        issues.push({
-          check: 'map',
-          message: `client/public/map/plan/rooms/${id}.svg does not contain a valid <svg> element`,
-        });
-      }
-    }
-  }
-
   return issues;
 }
 
@@ -462,7 +411,7 @@ export function verifyAgentsDoc(
 
     // Check snake_case SQLite table identifiers
     if (
-      /^(notes|cards|verse_state|review_state|reviews|users|sessions|audit_log|agent_tokens|tasks_[a-z_]+|owlery_[a-z_]+|grocery_[a-z_]+|calendar_[a-z_]+|pensieve_[a-z_]+|map_[a-z_]+|music_[a-z_]+)$/.test(
+      /^(users|sessions|audit_log|agent_tokens|tasks_[a-z_]+|owlery_[a-z_]+|grocery_[a-z_]+|calendar_[a-z_]+|pensieve_[a-z_]+|music_[a-z_]+)$/.test(
         token,
       )
     ) {
@@ -492,7 +441,6 @@ export function verifyTypecheck(rootDir = REPO_ROOT): VerifyIssue[] {
 }
 
 function parseArgs(argv: string[]) {
-  const checkRoomIds: string[] = [];
   const checkCssFiles: string[] = [];
   let familyFile: string | undefined;
   let mediaClean = false;
@@ -504,10 +452,6 @@ function parseArgs(argv: string[]) {
       mediaClean = true;
     } else if (arg === '--no-tsc') {
       noTsc = true;
-    } else if (arg === '--check-room-id' && argv[i + 1]) {
-      checkRoomIds.push(argv[++i]!);
-    } else if (arg.startsWith('--check-room-id=')) {
-      checkRoomIds.push(arg.slice('--check-room-id='.length));
     } else if (arg === '--check-css-file' && argv[i + 1]) {
       checkCssFiles.push(argv[++i]!);
     } else if (arg.startsWith('--check-css-file=')) {
@@ -519,24 +463,23 @@ function parseArgs(argv: string[]) {
     }
   }
 
-  return { checkRoomIds, checkCssFiles, familyFile, mediaClean, noTsc };
+  return { checkCssFiles, familyFile, mediaClean, noTsc };
 }
 
 if (import.meta.main) {
   const opts = parseArgs(process.argv.slice(2));
   const issues: VerifyIssue[] = [];
 
-  if (opts.mediaClean && opts.checkRoomIds.length === 0 && opts.checkCssFiles.length === 0 && !opts.familyFile) {
+  if (opts.mediaClean && opts.checkCssFiles.length === 0 && !opts.familyFile) {
     issues.push(...verifyMediaClean(REPO_ROOT));
   } else {
     issues.push(...verifyFamilyJson(opts.familyFile ? resolve(opts.familyFile) : undefined, REPO_ROOT));
-    issues.push(...verifyMapRooms(opts.checkRoomIds, REPO_ROOT));
     issues.push(...verifyClientCss(opts.checkCssFiles, REPO_ROOT));
     issues.push(...verifyAgentsDoc(REPO_ROOT));
     if (opts.mediaClean) {
       issues.push(...verifyMediaClean(REPO_ROOT));
     }
-    if (!opts.noTsc && opts.checkRoomIds.length === 0 && opts.checkCssFiles.length === 0) {
+    if (!opts.noTsc && opts.checkCssFiles.length === 0) {
       issues.push(...verifyTypecheck(REPO_ROOT));
     }
   }
@@ -549,5 +492,5 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  console.log('verify-custom PASSED: family.json, Map rooms/SVGs, client CSS tokens, AGENTS.md, and checks clean.');
+  console.log('verify-custom PASSED: family.json, client CSS tokens, AGENTS.md, and checks clean.');
 }

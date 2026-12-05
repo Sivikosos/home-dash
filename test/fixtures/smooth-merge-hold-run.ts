@@ -375,10 +375,10 @@ if (scenario === 'house') {
   // answers in time: the region's own cap still makes the page operable at EARLIER_AFTER_MS.
   await warmUp();
   delay.set('/api/m/grocery/state', 20);
-  delay.set('/api/m/map/state', 3000);
+  delay.set('/api/m/calendar/state', 3000);
   const lines: { at: number; why: string | null }[] = [];
   kept.onEarlierCopy((copy) => lines.push({ at: at(), why: copy?.why ?? null }));
-  warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.mapState()]);
+  warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.calendarState()]);
   await wait(2000);
   result = { lines, log, commitAt: first('commit /grocery'), operableAt: lastAt('operable'), inertAtEnd: node.inert };
 } else if (scenario === 'warm-exits') {

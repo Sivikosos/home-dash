@@ -42,6 +42,8 @@ import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../.
 import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
+import * as weather from './weather.ts';
+import { currentMapHomeAssistant as currentHomeAssistant } from '../../demo/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
 import { dayOf, daySpan, tz } from './time.ts';
@@ -185,6 +187,7 @@ function panelFor(ctx: ViewCtx) {
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
+    ['weather', weather, () => weather.panelWeather(ctx.db, currentHomeAssistant(), ctx.today)],
   ]);
 }
 

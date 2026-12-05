@@ -9,7 +9,7 @@ const ROOT = join(import.meta.dir, '..');
 type Entry = { at: number; what: string };
 
 function run(scenario: string): any {
-  const proc = Bun.spawnSync(['bun', 'test/fixtures/smooth-merge-hold-run.ts', scenario], { cwd: ROOT, timeout: 20_000 });
+  const proc = Bun.spawnSync([process.execPath, 'test/fixtures/smooth-merge-hold-run.ts', scenario], { cwd: ROOT, timeout: 20_000 });
   const out = proc.stdout.toString().trim().split('\n').pop() ?? '';
   if (proc.exitCode !== 0 || !out.startsWith('{')) throw new Error(`${scenario} exited ${proc.exitCode}: ${proc.stderr.toString()}`);
   return JSON.parse(out);

@@ -175,7 +175,7 @@ describe('the agent-reach audit', () => {
     expect(groups.has('core')).toBe(true);
     expect(groups.has('admin')).toBe(true);
     // The admin group covers the whole Keeper's-desk surface in `admin.ts`.
-    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(21);
+    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(19);
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 
@@ -259,11 +259,6 @@ describe('the agent-reach audit', () => {
     // signed in. There is no `/api/session*` wall for an agent to hit.
     expect(REACHED(find('GET', '/api/session').keeper)).toBe(true);
     expect(find('GET', '/api/session').keeper).toBe(200);
-    // The Map's camera stream refuses a placeholder entity as "not a camera",
-    // before Home Assistant is consulted at all.
-    const stream = find('GET', '/api/m/map/stream/:entityId');
-    expect(REACHED(stream.keeper)).toBe(true);
-    expect(stream.keeper).toBe(404);
   }, 60_000);
 
   test('a member-bound token reaches no admin-gated route anywhere', async () => {

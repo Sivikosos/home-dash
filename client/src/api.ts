@@ -14,17 +14,14 @@ import type { TasksKeeperPayload, TasksRecordPayload, SavedTask } from '../../se
 import type { TaskRule } from '../../shared/tasks-words.ts';
 import type { ChristmasPanelBlock, ChristmasWidget, SeasonPayload } from '../../shared/christmas.ts';
 export type { TasksKeeperPayload, TasksFamilyPayload, TasksRecordPayload, SavedTask } from '../../server/modules/tasks/index.ts';
-import type { ZoneModeView, ZoneSettings, ZoneControlResponse } from '../../server/modules/tasks/index.ts';
-export type { ZoneModeView, ZoneSettings, ZoneControlResponse } from '../../server/modules/tasks/index.ts';
-export type AnkiStatus = {
-  state: 'not_connected' | 'offline' | 'ok';
-  url?: string;
-  due?: { new: number; learn: number; review: number };
-};
 type GCState = Record<string, unknown>;
 type GCEntry = Record<string, unknown>;
 type GCErrorCode = string;
 type GCErrorResponse = { error?: string; code?: GCErrorCode; state?: GCState };
+type AnkiStatus = Record<string, unknown>;
+type GuidedView = Record<string, unknown>;
+type CardNode = Record<string, unknown>;
+type GuidedAnswer = string;
 type GCEntriesQuery = Record<string, unknown>;
 type GCEntriesResponse = Record<string, unknown>;
 type GCDetailQuery = Record<string, unknown>;
@@ -37,12 +34,6 @@ type GCMatchesResponse = Record<string, unknown>;
 type GCResolveInput = Record<string, unknown>;
 type GCResolveResponse = Record<string, unknown>;
 type GCSyncResponse = Record<string, unknown>;
-import type { CardNode } from '../../server/modules/scriptorium/study/sanitize.ts';
-import type { GuidedView } from '../../server/modules/scriptorium/guided/store.ts';
-import type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
-import type { DinnerResult } from '../../server/modules/map/dinner.ts';
-export type { GuidedView, TaskView as GuidedTask } from '../../server/modules/scriptorium/guided/store.ts';
-export type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
 export type Person = {
   id: string;
   name: string;
@@ -50,9 +41,6 @@ export type Person = {
   glyph: string;
   role: 'admin' | 'member' | 'guest';
   auth_kind: 'password' | 'pin';
-  anki?: 'switching' | 'on';
-  /** Present once the Remembrall has switched to the new decks (P10b); `anki` is then never sent. */
-  remembrall?: 'decks';
   birthday?: string | null;
   blurb?: string | null;
 };
@@ -778,6 +766,19 @@ export type MapMusicResult = { ok: true; outcome: 'confirmed' | 'unknown' | 'par
 export function isMapSpeakerCandidate(id: string): boolean {
   return ['unnamed_room_2', 'tv_speaker', 'master_bedroom', 'kitchen', 'study', 'unnamed_room', 'unnamed_room_3'].some(name => id === `media_player.${name}`);
 }
+/** One room as the music panel block serves it (decoupled from map module). */
+export type WallRoom = {
+  id: string;
+  name: string;
+  state: 'Offline' | 'TV audio' | 'Playing' | 'Paused' | 'Idle';
+  playable: boolean;
+  reason: string | null;
+  title: string;
+  artist: string;
+  volume: number;
+  members: string[];
+  group_names: string[];
+};
 /** One day ahead on the wall (run ISA wall-kit F3, ISC-31): the sky in a word, the high and the low. */
 export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null };
 /** The wall's weather (F3, ISC-30 to ISC-33): now, with its age, and the days ahead. Lane D3 fills it. */
@@ -1169,6 +1170,8 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /** The wall panel only: current weather and forecast (moved from map module). */
+  weather?: MapWeather;
 };
 export type CalendarState = {
   feeds: CalendarFeed[];
@@ -2311,7 +2314,6 @@ export type ActivityWeek = {
   minutes: number;
   letters: number;
   copywork: number;
-  map: number;
   other: number;
 };
 
@@ -3177,52 +3179,6 @@ export const api = {
   preenOwl: () =>
     call<{ care: OwlCare }>('/api/m/owlery/owl/preen', { method: 'POST' }),
   owls: () => call<{ owls: Owl[] }>('/api/m/owlery/owls'),
-  mapState: () => call<MapState>('/api/m/map/state'),
-  callDinner: () => call<DinnerResult>('/api/m/map/dinner', { method: 'POST' }),
-  mapControls: (signal?: AbortSignal) => call<MapControls>('/api/m/map/controls', { signal }),
-  mapPower: (entity_id: string, state: 'on' | 'off', signal?: AbortSignal) =>
-    call<MapCommandResult & { outcome?: 'confirmed' | 'unknown' }>('/api/m/map/power', { method: 'POST', body: JSON.stringify({ entity_id, state }), signal }),
-  mapMusicLibrary: (offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/library?offset=${offset}`, { signal }),
-  mapMusicSearch: (query: string, offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/search?q=${encodeURIComponent(query)}&offset=${offset}`, { signal }),
-  mapMusicPlay: (body: { entity_id: string; selection: string; target: 'room' | 'all'; topology: string; include_tv?: boolean }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/play', { method: 'POST', body: JSON.stringify(body), signal }),
-  mapMusicControl: (body: { entity_id: string; action: 'play' | 'pause'; topology: string }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/control', { method: 'POST', body: JSON.stringify(body), signal }),
-  mapMapping: () => call<MapMapping>('/api/m/map/mapping'),
-  updateMapMapping: (patch: MapMappingPatch) =>
-    call<MapMappingDevice>('/api/m/map/mapping', {
-      method: 'POST',
-      body: JSON.stringify(patch),
-    }),
-  refreshMapMapping: () =>
-    call<MapRefreshReport>('/api/m/map/mapping/refresh', { method: 'POST' }),
-  addMapSpell: (input: {
-    entity_id: string;
-    display_name?: string;
-    glyph?: string;
-    cast_by?: MapSpellCastBy;
-  }) =>
-    call<MapSpell>('/api/m/map/spells', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  updateMapSpell: (id: number, patch: MapSpellPatch) =>
-    call<MapSpell>(`/api/m/map/spells/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
-  removeMapSpell: (id: number) =>
-    call<{ ok: true }>(`/api/m/map/spells/${id}`, { method: 'DELETE' }),
-  castMapSpell: (entity_id: string, verb: MapSpellVerb) =>
-    call<Record<string, unknown>>('/api/m/map/spells/cast', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, verb }),
-    }),
-  mapDeviceToggle: (entity_id: string) =>
-    call<MapCommandResult>('/api/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id }),
-    }),
   trainingState: () => call<TrainingState>('/api/m/training/state'),
   marginsBooks: () => call<{ books: MarginBook[] }>('/api/m/margins/books'),
   marginsChapter: (book: string, chapter: number) =>
@@ -3291,14 +3247,6 @@ export const api = {
   setTaskPin: (user: string, pin: string) => call<{ok: boolean}>(`/api/m/tasks/people/${encodeURIComponent(user)}/pin`, {method:'POST', body:JSON.stringify({pin})}),
   setTaskReadAloud: (user: string, read_aloud: boolean) => call<{ok: boolean}>(`/api/m/tasks/people/${encodeURIComponent(user)}`, {method:'PATCH', body:JSON.stringify({read_aloud})}),
   narrateTask: (id: string) => call<TaskVoice>(`/api/m/tasks/tasks/${encodeURIComponent(id)}/narration`, {method:'POST'}),
-  // ── Zone Mode (Phase 48) ──
-  zoneMode: () => call<ZoneModeView>('/api/m/tasks/zone-mode'),
-  zoneControl: (action: 'start' | 'stop' | 'restart' | 'extend') => call<ZoneControlResponse>(`/api/m/tasks/zone-mode/${action}`, {method:'POST'}),
-  zoneUnlock: () => call<ZoneControlResponse>('/api/m/tasks/zone-mode/unlock', {method:'POST'}),
-  // A parent marks a girl done (C47): every zone of hers still open, as that parent.
-  zoneGirlDone: (userId: string) => call<ZoneControlResponse>(`/api/m/tasks/zone-mode/girls/${encodeURIComponent(userId)}/done`, {method:'POST'}),
-  zoneSettings: () => call<ZoneSettings>('/api/m/tasks/zone-mode/settings'),
-  saveZoneSettings: (body: Partial<ZoneSettings>) => call<ZoneSettings>('/api/m/tasks/zone-mode/settings', {method:'PATCH', body:JSON.stringify(body)}),
   // ── The Typing Tutor ──
   typingLessons: () =>
     call<{ lessons: TypingLesson[]; passages: TypingLesson[] }>(
@@ -3613,31 +3561,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ user_id: userId, feature, enabled }),
     }),
-  controlMapMedia: (entity_id: string, action: 'play' | 'pause') =>
-    call<MapCommandResult>('/api/m/map/media', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, action }),
-    }),
-  controlMapRemote: (entity_id: string, command: MapRemoteCommand) =>
-    call<MapCommandResult>('/api/m/map/remote', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, command }),
-    }),
-  async mapDeviceSnapshot(entityId: string): Promise<Blob> {
-    const sent = sending(`/api/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
-    if (!sent) return never<Blob>();
-    const res = await fetch(
-      `/api/m/map/snapshot/${encodeURIComponent(entityId)}`,
-      { credentials: 'same-origin' },
-    );
-    if (!admitted(sent, res)) return never<Blob>();
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      throw new ApiError(res.status, body?.message ?? 'that eye could not see');
-    }
-    return res.blob();
-  },
-  panelMapState: () => call<MapPanelBlock>('/api/panel/m/map/state'),
   /** The wall's memories viewer: every photo of today's stored set. Answers only the wall's own networks; anywhere else it is a 404. */
   panelPensieveMemories: () => call<PensieveWallDay>('/api/panel/m/pensieve/memories'),
   /** One year's whole day for the wall's memories viewer. The wall's own networks only, as the read above. */
@@ -3645,8 +3568,6 @@ export const api = {
   panelGroceryState: () =>
     call<GroceryPanelState>('/api/panel/m/grocery/state'),
   panelTasksToday: () => call<TasksBoard>('/api/panel/m/tasks/today'),
-  /** The login-free wall reads the session; its controls go through `tasksWall` with a parent's wall session. */
-  panelZoneMode: () => call<ZoneModeView>('/api/panel/m/tasks/zone-mode'),
   openTasksWall: (user_id: string, pin: string) => call<TaskWallOpen>('/api/panel/m/tasks/open', {method:'POST',body:JSON.stringify({user_id,pin})}),
   // Callers hold the session only in page memory. This helper never persists it.
   tasksWall: <T,>(path: string, wall_session: string, method='GET', body?: unknown) => call<T>(`/api/panel/m/tasks${path}`, {method,headers:{...(body === undefined ? {} : {'content-type':'application/json'}),'X-Burrow-Wall-Session':wall_session},...(body === undefined ? {} : {body:JSON.stringify(body)})}),
@@ -3657,32 +3578,6 @@ export const api = {
         qty_note === undefined ? { name } : { name, qty_note },
       ),
     }),
-  panelCastMapSpell: (entity_id: string, verb: MapSpellVerb) =>
-    call<Record<string, unknown>>('/api/panel/m/map/spells/cast', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, verb }),
-    }),
-  panelMapToggle: (entity_id: string) =>
-    call<MapCommandResult>('/api/panel/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id }),
-    }),
-  panelMapPower: (entity_id: string, state: 'on' | 'off') =>
-    call<MapCommandResult>('/api/panel/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, state }),
-    }),
-  panelMapMedia: (entity_id: string, action: 'play' | 'pause') =>
-    call<MapCommandResult>('/api/panel/m/map/media', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, action }),
-    }),
-  /** The kitchen wall's TV remote (run ISA burrow-wall-map ISC-23): the phone's remote at kid level. */
-  panelMapRemote: (entity_id: string, command: MapRemoteCommand) =>
-    call<MapCommandResult>('/api/panel/m/map/remote', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, command }),
-    }),
   /** The kitchen wall's music (run ISA burrow-wall-command-center F5): every room and everyone's hearted lists. */
   panelMusicState: () => call<WallMusicState>('/api/panel/m/music/state'),
   panelMusicControl: (room: string, action: WallMusicAction, value?: number) =>
@@ -3691,20 +3586,6 @@ export const api = {
     call<WallMusicResult>('/api/panel/m/music/play', { method: 'POST', body: JSON.stringify({ id, rooms, confirmation }) }),
   panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
-  async panelMapSnapshot(entityId: string): Promise<Blob> {
-    const sent = sending(`/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
-    if (!sent) return never<Blob>();
-    const res = await fetch(
-      `/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`,
-      { credentials: 'same-origin' },
-    );
-    if (!admitted(sent, res)) return never<Blob>();
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      throw new ApiError(res.status, body?.message ?? 'that eye could not see');
-    }
-    return res.blob();
-  },
   panel: () =>
     call<{
       today: string;
@@ -3713,15 +3594,14 @@ export const api = {
       branding?: HouseBranding;
       blocks: {
         christmas?: ChristmasPanelBlock;
-        scriptorium?: { people: PanelProgress[]; verse: { reference: string; text: string } | null };
         owlery?: OwleryPanelBlock;
         copywork?: CopyworkPanelBlock;
         tasks?: TasksBoard;
         grocery?: GroceryPanelBlock;
-        map?: MapPanelBlock;
         /** null whenever no plan is on the table, or the plan has finished. */
         devotions?: DevotionsPanelBlock | null;
         calendar?: CalendarDayView;
+        music?: { rooms?: WallRoom[] };
         telly?: TellyPanelBlock;
         typing?: TypingPanelBlock;
         pensieve?: PensievePanelBlock;

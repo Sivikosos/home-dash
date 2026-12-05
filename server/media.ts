@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { DB } from './db.ts';
 import { badRequest, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 
 /**
  * Pictures and sound for cards.
@@ -216,15 +215,6 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
         /* a malformed draft must not take the rest of the export down */
       }
     }
-  }
-  // The second card store's pictures and recordings (ISC-48), from
-  // its own list of what each note names. Read only once the switch marker
-  // exists, like the rest of that store, so the export before it is unchanged.
-  if ((!active || active.has('scriptorium')) && tables.has('scriptorium_note_media') && studySwitched(db)) {
-    const rows = db
-      .query<{ media_id: string }, []>('SELECT DISTINCT media_id FROM scriptorium_note_media')
-      .all();
-    for (const r of rows) ids.add(r.media_id);
   }
   if ((!active || active.has('school')) && tables.has('school_narrations')) {
     const narrations = db

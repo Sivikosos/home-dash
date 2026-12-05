@@ -26,11 +26,11 @@ function renderMobileNav(path: string, open = false, nav = NAV): string {
 }
 
 describe('ISC-357 pinned mobile navigation (five slots since the 2026-09-26 redesign, ISC-19)', () => {
-  test('the phone bar renders exactly five slots: Today, Verses, Tasks, Letters and More', () => {
+  test('the phone bar renders exactly five slots: Today, Tasks, Letters, Events and More', () => {
     const html = renderMobileNav('/');
     expect(html.match(/class="family-mobile-nav-item/g)?.length).toBe(5);
     const labels = [...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1]);
-    expect(labels).toEqual(['Today', 'Anki', 'Tasks', 'Letters', 'More']);
+    expect(labels).toEqual(['Today', 'Tasks', 'Letters', 'Events', 'More']);
     // Every slot carries a drawn icon, not an emoji glyph.
     expect(html.match(/<svg class="i ico"/g)?.length).toBe(5);
     for (const item of NAV) expect(html).not.toContain(item.glyph);
@@ -59,10 +59,10 @@ describe('ISC-357 pinned mobile navigation (five slots since the 2026-09-26 rede
     expect(pinned).toContain('family-mobile-more-trigger" type="button"');
     expect(pinned).toContain('data-active="false"');
 
-    const sheetOnly = renderMobileNav('/map', true);
+    const sheetOnly = renderMobileNav('/pensieve', true);
     expect(sheetOnly).toContain('family-mobile-more-trigger on" type="button"');
     expect(sheetOnly).toContain('data-active="true"');
-    expect(sheetOnly).toContain('href="/map" class="on" aria-current="page"');
+    expect(sheetOnly).toContain('href="/pensieve" class="on" aria-current="page"');
   });
 
   test('a synthetic future module enters the sheet without changing the bar', () => {

@@ -23,14 +23,6 @@ const adminSource = readFileSync(
   new URL('../client/src/screens/Admin.tsx', import.meta.url),
   'utf8',
 );
-const statsSource = readFileSync(
-  new URL('../client/src/screens/Stats.tsx', import.meta.url),
-  'utf8',
-);
-const shelfSource = readFileSync(
-  new URL('../client/src/screens/Shelf.tsx', import.meta.url),
-  'utf8',
-);
 const apiSource = readFileSync(new URL('../client/src/api.ts', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../client/src/App.tsx', import.meta.url), 'utf8');
 const homeSource = readFileSync(new URL('../client/src/screens/Home.tsx', import.meta.url), 'utf8');
@@ -221,98 +213,9 @@ describe('keeper desk client policy', () => {
   test('stale cross-person responses and one-time reveals are structurally guarded', () => {
     expect(adminSource.length).toBeGreaterThan(1_000);
     expect(adminSource).toContain('editGeneration.current === requestGeneration');
-    expect(adminSource).toContain('selectedRef.current !== user');
     expect(adminSource).toContain("secretFlow?.step === 'revealed'");
     expect(adminSource).toContain('if (revealed)');
     expect(adminSource).not.toContain('scriptorium');
-  });
-
-  test("the Remembrall refreshes the selected person's ladder after its grown-up gate changes", () => {
-    expect(adminSource).toContain('api.ladder(selected)');
-    expect(adminSource).toContain('selectedRef.current !== user');
-    expect(adminSource).toContain('patch.gate_days === undefined');
-    expect(adminSource).toContain('api.ladder(user)');
-    expect(adminSource).toMatch(
-      /const next = await api\.setPrefs\(patch, user\);[\s\S]*api\.ladder\(user\)[\s\S]*selectedRef\.current !== user[\s\S]*setLadder\(ladderResult\.ladder\)/,
-    );
-  });
-
-  test("the selected person's dials and ladder load independently", () => {
-    const selectionEffect = adminSource.match(
-      /useEffect\(\(\) => \{\n    if \(!selected\)[\s\S]*?\n  \}, \[selected\]\);/,
-    )?.[0] ?? '';
-    expect(selectionEffect.length).toBeGreaterThan(400);
-    expect(selectionEffect).not.toContain('Promise.all');
-    expect(selectionEffect).toMatch(
-      /api\.prefs\(user\)[\s\S]*selectedRef\.current !== user[\s\S]*setPrefs\(next\)/,
-    );
-    expect(selectionEffect).toMatch(
-      /api\.ladder\(selected\)[\s\S]*selectedRef\.current !== user[\s\S]*setLadder\(result\.ladder\)/,
-    );
-    expect(selectionEffect.match(/\.catch\(/g)).toHaveLength(2);
-    expect(selectionEffect.match(/selectedRef\.current !== user/g)).toHaveLength(4);
-  });
-
-  test('a gate refresh failure cannot suppress the saved dials', () => {
-    const changePrefs = adminSource.match(
-      /async function changePrefs[\s\S]*?(?=\n  async function runBulk)/,
-    )?.[0] ?? '';
-    expect(changePrefs.length).toBeGreaterThan(600);
-    expect(changePrefs.indexOf('setPrefs(next)')).toBeGreaterThan(-1);
-    expect(changePrefs.indexOf('api.ladder(user)')).toBeGreaterThan(
-      changePrefs.indexOf('setPrefs(next)'),
-    );
-    const refreshStart = changePrefs.indexOf('api.ladder(user)');
-    const refresh = changePrefs.slice(
-      refreshStart,
-      changePrefs.indexOf('\n    } catch (error) {', refreshStart),
-    );
-    expect(refresh).toContain('selectedRef.current !== user');
-    expect(refresh).not.toContain('setNotice(message(error))');
-  });
-
-  test("the Remembrall pairs tricky-card policy before the gate, then hands a grown-up the new-verses dial", () => {
-    const leechDial = adminSource.indexOf('When a card becomes tricky');
-    const gateDial = adminSource.indexOf('When the next level appears');
-    expect(leechDial).toBeGreaterThan(-1);
-    expect(gateDial).toBeGreaterThan(leechDial);
-    expect(adminSource).toContain("value={plural(prefs.gate_days, 'day')}");
-    expect(adminSource).toContain('When a card becomes tricky');
-    // Successor to the retired `ladderBlockerDiagnosis(...)` assertion: since
-    // tracked issue there are no blockers to diagnose, and what now sits beside the
-    // gate is the grown-up's new-verses dial. Same strength — the label, its
-    // placement after the gate, the exact patch it sends, and its range.
-    const versesDial = adminSource.indexOf('New verses a day');
-    expect(versesDial).toBeGreaterThan(gateDial);
-    expect(adminSource).toContain('value={String(prefs.new_verses_per_day)}');
-    expect(adminSource).toContain(
-      'changePrefs({ new_verses_per_day: Number(event.currentTarget.value) })',
-    );
-    const versesInput = adminSource.slice(versesDial, versesDial + 600);
-    expect(versesInput).toContain('min={0}');
-    expect(versesInput).toContain('max={20}');
-    expect(adminSource).not.toContain('ladderBlockerDiagnosis');
-    expect(adminSource).not.toContain('ad-ladder-blockers');
-    expect(cssSource).not.toContain('ad-ladder-blockers');
-    expect(apiSource).toContain('gate_days: number');
-    expect(apiSource).toContain('new_verses_per_day: number');
-    expect(apiSource).toContain("'/api/m/scriptorium/ladder'");
-    expect(statsSource).not.toContain('gate_days');
-
-    const dialCss = cssSource.match(/\.ad-dial-pair[\s\S]*?(?=\.ad-ladder-list)/)?.[0] ?? '';
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair \{[\s\S]*border-top: 1px dotted var\(--line-soft\);/,
-    );
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair > \.ad-dial \{ border-top: 0; \}/,
-    );
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair > \.ad-dial \+ \.ad-dial \{ border-top: 1px dotted var\(--line-soft\); \}/,
-    );
-    expect(dialCss).not.toContain('border-left');
-    expect(cssSource).toMatch(
-      /@media \(min-width: 900px\)[\s\S]*\.ad-dial-pair > \.ad-dial \+ \.ad-dial \{[\s\S]*border-top: 0;[\s\S]*border-left: 1px dotted var\(--line-soft\);/,
-    );
   });
 
   // Successor to 'unstarted ladder cards are distinct from cards that have
@@ -373,19 +276,7 @@ describe('keeper desk client policy', () => {
     }
   });
 
-  test('changing shelf membership refreshes the passage ladder markers', () => {
-    const toggle = shelfSource.match(
-      /async function toggle\(deck: Deck, at\?: TapPoint\)[\s\S]*?(?=\n  const studying)/,
-    )?.[0] ?? '';
-    expect(toggle.length).toBeGreaterThan(250);
-    expect(toggle).toMatch(
-      /finally \{[\s\S]*void load\(\);[\s\S]*void loadStudy\(\);[\s\S]*void loadLadder\(\);/,
-    );
-  });
-
   test('the Keeper names an empty ladder and keeps every new cream-card status readable', () => {
-    expect(adminSource).toContain('No verse passages are on this shelf yet.');
-
     const ladderCss = cssSource.match(/\.ad-ladder-list[\s\S]*?(?=\.ad-bulk-grid)/)?.[0] ?? '';
     const shelfCss = cssSource.match(/\.rm-growing-passages[\s\S]*?(?=\.field\.area)/)?.[0] ?? '';
     expect(ladderCss.length).toBeGreaterThan(500);

@@ -104,7 +104,7 @@ describe('forecast on the Month page (ISC-31)', () => {
     const html = withFaces(createElement(WallDaySheet, { card, mark: 'PAPA', onClose: () => {}, extra: 'Rain, high 54°, low 45°' }));
     expect(html).toContain('<div class="wall-month-sheet-extra">Rain, high 54°, low 45°</div>');
     expect(source('client/src/wall/views/WallMonth.tsx')).toContain('extra={<DayForecast weather={weather} day={card.day} now={new Date(now)} on="card" size="line" />}');
-    expect(source('client/src/wall/views/WallDayDoor.tsx')).toContain('weather={panel.blocks.map?.weather}');
+    expect(source('client/src/wall/views/WallDayDoor.tsx')).toContain('weather={panel.blocks.calendar?.weather}');
   });
 
   test('forecast: the date row\'s own rules reach only the date, so the forecast keeps its own type', () => {

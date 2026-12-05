@@ -6,17 +6,7 @@ const files: Record<string, string | undefined> = {
   'server/restore-drill.ts': 'export/restore/migration: reconstructs household-readable exports',
   'server/seed.ts': 'export/restore/migration: reconciles seeded identities',
 };
-const functions: Record<string, Record<string, string>> = {
-  'server/modules/scriptorium/index.ts': {
-    exportScriptorium: 'export/restore/migration: durable learning state',
-    learnersFor: "Keeper-only route: the Illuminator's learner list is served only by its admin draft routes",
-    familyProgress: 'filtered by helper: SQL role clause, then namePeople names the roster for the viewer',
-    'GET /ladder': 'already filters guests: family roster SQL role clause',
-  },
-  'server/modules/scriptorium/verse-queue.ts': {
-    verseLadder: 'Keeper-only route: /ladder?user= targeting another person is a named-person management view (principal decision); otherwise self',
-  },
-};
+const functions: Record<string, Record<string, string>> = {};
 
 const disposition = /^(?:filtered by helper|already filters guests|returns no other person's name|Keeper-only route|export\/restore\/migration): \S.*$/;
 

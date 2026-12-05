@@ -8,8 +8,8 @@
 import { call } from '../../api.ts';
 import { problemOf, type TimerAnswer, type TimerStartAsk } from './flow.ts';
 
-export const TIMER_START_URL = '/api/panel/m/map/timer-start';
-export const TIMER_CANCEL_URL = '/api/panel/m/map/timer-cancel';
+export const TIMER_START_URL = '/api/panel/m/calendar/timer-start';
+export const TIMER_CANCEL_URL = '/api/panel/m/calendar/timer-cancel';
 
 /** A fresh request id: 16 random bytes as hex. */
 export function requestId(): string {

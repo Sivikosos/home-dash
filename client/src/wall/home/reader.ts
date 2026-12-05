@@ -53,7 +53,7 @@ type Blocks = WallPanel['blocks'];
  */
 export const DAY_FIELDS = {
   grocery: ['dinner'],
-  map: ['weather'],
+  calendar: ['weather'],
 } as const satisfies { [K in keyof Blocks]?: readonly (keyof NonNullable<Blocks[K]>)[] };
 
 /**

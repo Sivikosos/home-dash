@@ -12,16 +12,12 @@ import {
 } from '../ha.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../modules/calendar/time.ts';
 import type { CalendarFeed } from '../modules/calendar/types.ts';
-import { WALL_EXPANSION_PLACEMENTS } from '../modules/map/placement-migration.ts';
-import { ROOM_BY_ID } from '../modules/map/rooms.ts';
-import { deriveMapKind, houseDisplayName, mapSeedAreas } from '../modules/map/seed.ts';
 import { ROOM_NAMES as MUSIC_ROOM_NAMES, type MusicItem } from '../modules/music/store.ts';
 import { agoWords, type StoredItem } from '../modules/pensieve/items.ts';
 import type { LibraryYear } from '../modules/pensieve/sync.ts';
 
 const ROOT = join(import.meta.dir, '../..');
 const DEMO_DIR = join(ROOT, 'client/public/demo');
-const FIXTURE_STATES_PATH = join(ROOT, 'server/modules/map/fixtures/ha-states.json');
 
 export async function withRequestDemoMode<T>(run: () => Promise<T>): Promise<T> {
   return await run();
@@ -546,10 +542,6 @@ class InMemoryDemoHomeAssistant {
   reset(): void {
     this.states.clear();
     this.queues.clear();
-    const raw = JSON.parse(readFileSync(FIXTURE_STATES_PATH, 'utf8')) as HAState[];
-    for (const s of raw) {
-      this.states.set(s.entity_id, structuredClone(s));
-    }
     for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
       this.queues.set(room, { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 34, generation: 1 });
       if (!this.states.has(room)) {
@@ -1086,158 +1078,3 @@ export async function sharedMusicHomeAssistant(): Promise<HomeAssistantClient | 
   return await rawSharedHomeAssistant().catch(() => rawCurrentHomeAssistant());
 }
 
-// ---------------------------------------------------------------------------
-// In-memory placed Map entities & spells when `map_entities` / `map_spells` are empty in SQLite
-// ---------------------------------------------------------------------------
-
-export type DemoMapEntityRow = {
-  entity_id: string;
-  room: string | null;
-  floor: number | null;
-  x: number | null;
-  y: number | null;
-  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
-  display_name: string;
-  hidden: number;
-  placed_by: string | null;
-  updated_at: string;
-  hero: number;
-  room_x: number | null;
-  room_y: number | null;
-  named_by: string | null;
-  drive_by: 'adults' | 'all';
-};
-
-export type DemoMapSpellRow = {
-  id: number;
-  entity_id: string;
-  display_name: string;
-  glyph: string;
-  sort: number;
-  cast_by: 'adults' | 'all';
-  zone: string | null;
-};
-
-const DEMO_SPELLS: readonly DemoMapSpellRow[] = [
-  {
-    id: 1,
-    entity_id: 'scene.movie_time',
-    display_name: 'Movie Time',
-    glyph: '🎬',
-    sort: 1,
-    cast_by: 'all',
-    zone: 'living',
-  },
-  {
-    id: 2,
-    entity_id: 'script.goodnight_house',
-    display_name: 'Goodnight House',
-    glyph: '🌙',
-    sort: 2,
-    cast_by: 'all',
-    zone: null,
-  },
-  {
-    id: 3,
-    entity_id: 'scene.morning_sunshine',
-    display_name: 'Morning Sunshine',
-    glyph: '☀️',
-    sort: 3,
-    cast_by: 'all',
-    zone: null,
-  },
-];
-
-let cachedDemoEntities: DemoMapEntityRow[] | null = null;
-
-export function demoMapEntities(visibleOnly = false): DemoMapEntityRow[] {
-  if (!cachedDemoEntities) {
-    const client = demoHomeAssistant();
-    const states = client.getStates();
-    const areas = mapSeedAreas();
-    const areaByEntity = new Map<string, string>();
-    const norm = (v: string) =>
-      v.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, '_').replaceAll(/^_+|_+$/g, '');
-    const AREA_TO_ROOM: Record<string, string> = {
-      kitchen: 'kitchen',
-      living_room: 'living',
-      dining_room: 'dining',
-      entry: 'entry',
-      study: 'study',
-      pantry: 'pantry',
-      guest_bathroom: 'guest-bath',
-      front_porch: 'porch',
-      garage: 'garage',
-      stairs: 'stairs1',
-      upstairs_hall: 'hallway',
-      primary_bedroom: 'master',
-      primary_bath: 'master-bath',
-      kids_room_1: 'kids-1',
-      kids_room_2: 'kids-2',
-      family_bath: 'bath',
-      laundry: 'laundry',
-      playroom: 'playroom',
-    };
-    for (const [areaName, ids] of Object.entries(areas)) {
-      const roomId = AREA_TO_ROOM[norm(areaName)];
-      if (roomId) {
-        for (const id of ids) areaByEntity.set(id, roomId);
-      }
-    }
-    const explicitPlacements = new Map<string, readonly [string, 1 | 2, number, number]>();
-    for (const [id, room, floor, x, y] of WALL_EXPANSION_PLACEMENTS) {
-      explicitPlacements.set(id, [room, floor, x, y]);
-    }
-
-    const rows: DemoMapEntityRow[] = [];
-    const perRoomIdx = new Map<string, number>();
-    for (const state of states) {
-      const kind = deriveMapKind(state);
-      if (!kind) continue;
-      const exp = explicitPlacements.get(state.entity_id);
-      const roomId = exp?.[0] ?? areaByEntity.get(state.entity_id) ?? null;
-      const room = roomId ? ROOM_BY_ID.get(roomId) : undefined;
-      let x: number | null = exp?.[2] ?? null;
-      let y: number | null = exp?.[3] ?? null;
-      if (room && (x === null || y === null)) {
-        const idx = perRoomIdx.get(room.id) ?? 0;
-        perRoomIdx.set(room.id, idx + 1);
-        const offsetX = ((idx % 3) - 1) * 4.5;
-        const offsetY = (Math.floor(idx / 3) - 0.5) * 4.5;
-        x = Number((room.cx + offsetX).toFixed(1));
-        y = Number((room.cy + offsetY).toFixed(1));
-      }
-      rows.push({
-        entity_id: state.entity_id,
-        room: room?.id ?? null,
-        floor: room?.floor ?? null,
-        x,
-        y,
-        kind,
-        display_name: houseDisplayName(state),
-        hidden: 0,
-        placed_by: null,
-        updated_at: '2026-11-01T12:00:00.000Z',
-        hero: kind === 'light' || kind === 'media' ? 1 : 0,
-        room_x: null,
-        room_y: null,
-        named_by: null,
-        drive_by: 'all',
-      });
-    }
-    cachedDemoEntities = rows.sort(
-      (a, b) =>
-        (a.floor ?? 9) - (b.floor ?? 9)
-        || (a.room ?? '').localeCompare(b.room ?? '')
-        || a.display_name.localeCompare(b.display_name)
-        || a.entity_id.localeCompare(b.entity_id),
-    );
-  }
-  return visibleOnly
-    ? cachedDemoEntities.filter((r) => r.hidden === 0 && r.room !== null && r.floor !== null && r.x !== null && r.y !== null)
-    : [...cachedDemoEntities];
-}
-
-export function demoMapSpells(): DemoMapSpellRow[] {
-  return [...DEMO_SPELLS];
-}

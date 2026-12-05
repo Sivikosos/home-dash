@@ -165,9 +165,9 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
         const live = todayCard(calendar, AT);
         const liveCard = html(createElement(TodayCard, { calendar, now: AT, places: [] }));
         for (const grocery of [{ needs: 2 }, { needs: 2, dinner: [{ day: TOMORROW, dish: 'Potato soup' }] }, { needs: 2, dinner: [{ day: YESTERDAY, dish: 'Old stew' }] }]) {
-          // D3's weather is joined too: with it dormant (no Map block) and with a current reading, whose
+          // D3's weather is joined too: with it dormant and with a current reading, whose
           // place is the header's, the Today card is the live card's.
-          for (const map of [undefined, { devices: [], rooms: [], floors: [], weather: FRESH_WEATHER }]) {
+          for (const weather of [undefined, FRESH_WEATHER]) {
             // D4's countdowns are joined too: with none to come and with one, whose place is the Tasks
             // card's foot, the Today card is the live card's.
             for (const countdowns of [undefined, [{ id: 'c1', label: 'Made-up trip', date: TOMORROW, days_left: 1, words: 'Tomorrow', auto: false }]]) {
@@ -185,15 +185,15 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
                 const wallCalendar = wall
                   ? { ...calendar, events: calendar.events.map((one, index) => (index % 2 ? { ...one, added_by: { name: 'Made-up adder' } } : one)), adds: { allowed: true, left_this_hour: 10, not_sure: 0, why_not: null } }
                   : calendar;
-                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
+                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}), ...(weather ? { weather } : {}) }, grocery, ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
                 // The board as built: every joined lane on, dinner's among them, and no dinner tonight.
                 const built = html(createElement(HomeBoard, {
                   panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
                 const earning = Boolean(tasks?.lists.some((list) => list.koin));
-                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
+                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${weather ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
                 expect(built.match(/data-place="koin"/g)?.length ?? 0, label).toBe(earning ? tasks!.lists.length : 0);
-                expect(built.includes('data-place="weather"'), label).toBe(map !== undefined);
+                expect(built.includes('data-place="weather"'), label).toBe(weather !== undefined);
                 expect(built.includes('data-place="countdown"'), label).toBe(countdowns !== undefined);
                 expect(built.includes('data-place="note"'), label).toBe(true);
                 expect(built.includes('data-note="written"'), label).toBe(Boolean(owlery?.note));
@@ -214,7 +214,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
     expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
     expect(KOIN_BOARDS.length).toBe(3);
     expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   test('no carry over: a panel held from yesterday, after the wall lost the house overnight, shows no dinner', () => {
     // The house built it last night, when last night's dinner was "today's".

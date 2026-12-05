@@ -3,7 +3,7 @@ import { audit } from '../../audit.ts';
 import { forbidden, badRequest } from '../../lib/http.ts';
 import type { BurrowModule, Ctx } from '../../module.ts';
 import { migrations, musicItem, personalItems, roomId, ROOM_NAMES } from './store.ts';
-import { musicWidget, roomView } from './state.ts';
+import { musicWidget, musicPanelRooms, roomView } from './state.ts';
 import { exportMusic, restoreMusic } from './export.ts';
 import { playMusic, controlMusic, groupMusic, readQueue } from './commands.ts';
 import { boundedHABytes } from '../../ha.ts';
@@ -80,6 +80,7 @@ export const music: BurrowModule = {
     } },
   ],
   widget: ctx => musicWidget(ctx.db, ctx.userId),
+  panel: () => ({ rooms: musicPanelRooms() }),
   panelApi: musicPanelApi,
   exportContent: exportMusic,
   restore: restoreMusic,

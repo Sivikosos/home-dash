@@ -1,14 +1,12 @@
 import type { DB } from '../db.ts';
 import type { BurrowModule } from '../module.ts';
 import { habitsFrom } from '../daily-habits.ts';
-import { scriptorium } from './scriptorium/index.ts';
 import { owlery } from './owlery/index.ts';
 import { grocery } from './grocery/index.ts';
 import { calendar } from './calendar/index.ts';
 import { music } from './music/index.ts';
 import { pensieve } from './pensieve/index.ts';
 import { tasks } from './tasks/index.ts';
-import { map } from './map/index.ts';
 
 /**
  * THE REGISTRY.
@@ -18,7 +16,7 @@ import { map } from './map/index.ts';
  * navigation, the home screen, the wall panel and the export — with no other
  * edit anywhere in the codebase. (ISC-42)
  */
-export const MODULES: BurrowModule[] = [scriptorium, owlery, grocery, calendar, music, pensieve, tasks, map];
+export const MODULES: BurrowModule[] = [owlery, grocery, calendar, music, pensieve, tasks];
 
 // Tasks asks the registered modules for the daily habits they keep (the contract's `dailyHabits`).
 habitsFrom(() => MODULES);

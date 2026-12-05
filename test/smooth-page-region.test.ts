@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const ROOT = join(import.meta.dir, '..');
 
 function run(scenario: string): any {
-  const child = Bun.spawnSync(['bun', 'test/fixtures/smooth-page-region-run.ts', scenario], { cwd: ROOT, timeout: 15000 });
+  const child = Bun.spawnSync([process.execPath, 'test/fixtures/smooth-page-region-run.ts', scenario], { cwd: ROOT, timeout: 15000 });
   expect(child.exitCode, `${scenario}: ${child.stderr.toString()}`).toBe(0);
   return JSON.parse(child.stdout.toString().trim().split('\n').at(-1)!);
 }

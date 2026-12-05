@@ -1,6 +1,5 @@
 import { HttpError } from './lib/http.ts';
 import { musicIdType } from './lib/music-identity.ts';
-import { isTimerIntent, type TimerIntent } from './modules/map/timer-start.ts';
 
 export const HA_ENTITY_COOLDOWN_MS = 1_500;
 export const HA_MOMENTARY_COOLDOWN_MS = 250;
@@ -660,18 +659,6 @@ export class HomeAssistantClient {
     const days = forecastDays(entityId, JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 262_144))));
     if (!days) throw new Error('Weather forecast was malformed');
     return days;
-  }
-
-  async timerIntent(body: TimerIntent, signal?: AbortSignal): Promise<unknown> {
-    if (!isTimerIntent(body)) throw new Error('Invalid timer intent');
-    const response = await this.request('/api/intent/handle', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error(`Home Assistant timer intent failed (${response.status})`);
-    return JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 65_536)));
   }
 
   async artwork(entityId: string): Promise<Response> {

@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { PensievePanelBlock, PensieveSlide, PensieveWallDay, PensieveWallYearDay, ZoneModeView } from '../client/src/api.ts';
+import type { PensievePanelBlock, PensieveSlide, PensieveWallDay, PensieveWallYearDay } from '../client/src/api.ts';
 import { PensieveWallPane, PensieveWallSection } from '../client/src/screens/PensieveWall.tsx';
 import type { WallView } from '../client/src/wall/contract.ts';
 import { PhotoCard } from '../client/src/wall/home/PhotoCard.tsx';
@@ -24,7 +24,7 @@ import {
 import type { PatNow } from '../client/src/wall/pat/Pat.tsx';
 import { wallMayReload } from '../client/src/wall/reload-rule.ts';
 import type { TimersNow } from '../client/src/wall/timers/Timers.tsx';
-import { createWallAutoView, WALL_IDLE_MS, WALL_ZONE_POLL_MS } from '../client/src/wall/views/auto-view.ts';
+import { createWallAutoView, WALL_IDLE_MS } from '../client/src/wall/views/auto-view.ts';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
@@ -150,9 +150,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     const NOT_MEMORIES: Record<string, string> = {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
-      'wall/views/WallHouse.tsx': 'a house camera\'s still from the Map\'s snapshot read (the card PanelMapView drew before the new Map); never a Pensieve memory',
       'wall/front/Masthead.tsx': 'the front page\'s title, the kit\'s painted masthead; no photo at all',
-      'wall/map/WallMapFloor.tsx': 'the Map floor\'s own drawing, /map/ink-f1.webp and ink-f2.webp, the house plan traced into flat ink (wall-map run ISA ISC-17); no photo at all',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
     // A file that is not a memory never draws one: it holds no Pensieve photo address and does not import the viewer's model.
@@ -420,13 +418,8 @@ describe('the set the viewer holds (ISC-9, ISC-17)', () => {
 });
 
 describe('F3 · the wall\'s rules (ISC-14, ISC-15, ISC-16, ISC-19, ISC-33, ISC-34)', () => {
-  const IDLE = { active: false, session: null, last: null, can_control: false } as unknown as ZoneModeView;
-  const runningAt = (now: number) => ({
-    active: true, can_control: false, last: null,
-    session: { id: 'zone_1', part: 'morning', minutes: 30, started_at: new Date(now).toISOString(), ends_at: new Date(now + 30 * 60_000).toISOString(), now: new Date(now).toISOString(), girls: [], house: {} },
-  } as unknown as ZoneModeView);
   const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
-  function harness(zone: () => ZoneModeView) {
+  function harness() {
     let now = 1_700_000_000_000;
     let seq = 0;
     const timers = new Map<number, { at: number; run: () => void }>();
@@ -449,15 +442,14 @@ describe('F3 · the wall\'s rules (ISC-14, ISC-15, ISC-16, ISC-19, ISC-33, ISC-3
       now: () => now,
       schedule: (run, ms) => { timers.set(++seq, { at: now + ms, run }); return seq; },
       cancel: (timer) => { timers.delete(timer); },
-      loadZone: async () => zone(),
       go: (next) => { went.push(next); shown = next; auto.update({ view: shown, patActive: false }); },
     });
     const at = (next: WallView, patActive = false) => { shown = next; auto.update({ view: shown, patActive }); };
     return { advance, went, auto, at, shown: () => shown, now: () => now };
   }
 
-  test('idle return: the viewer left untouched for 90 seconds goes home, a touch starts the count again, Pat holds it, and Zone Mode takes the wall from it', async () => {
-    const h = harness(() => IDLE);
+  test('idle return: the viewer left untouched for 90 seconds goes home, a touch starts the count again, and Pat holds it', async () => {
+    const h = harness();
     await flush();
     h.at('memories');
     await h.advance(WALL_IDLE_MS - 1_000);
@@ -475,16 +467,7 @@ describe('F3 · the wall\'s rules (ISC-14, ISC-15, ISC-16, ISC-19, ISC-33, ISC-3
     await h.advance(WALL_IDLE_MS);
     expect(h.went).toEqual(['home', 'home']);
     h.auto.stop();
-
-    let zone = IDLE;
-    const z = harness(() => zone);
-    await flush();
-    z.at('memories');
-    zone = runningAt(z.now());
-    await z.advance(2 * WALL_ZONE_POLL_MS);
-    expect(z.shown()).toBe('family');
-    z.auto.stop();
-    // And the shell closes the viewer on every change of view, the idle return and Zone Mode included.
+    // The shell closes the viewer on every change of view, including the idle return.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell).toMatch(/const setView = useCallback\(\(next: WallView[^)]*\) => \{[\s\S]*?setMemories\(null\);[\s\S]*?setViewState\(next\);/);
     expect(shell).toContain('useWallAutoView({ view: shown, setView, patActive: pat.active });');
@@ -511,8 +494,8 @@ describe('F3 · the wall\'s rules (ISC-14, ISC-15, ISC-16, ISC-19, ISC-33, ISC-3
     expect(shell.indexOf('{memories && <WallMemories')).toBeLessThan(shell.indexOf('<PatLayer />'));
     // It closes itself too, so Pat's and the timers' layers stay siblings on the stage, drawn after it.
     expect(shell.slice(shell.indexOf('{memories && <WallMemories'), shell.indexOf('<PatLayer />'))).toMatch(/\/>\}\s*$/);
-    const door = (under: boolean) => renderToStaticMarkup(createElement(WallViewHost, { view: 'house', panel: null, reload: async () => {}, onHome: noop, focusPerson: null, under }));
-    expect(door(true)).toMatch(/<div class="wall-view wall-view-house"[^>]* inert=""/);
+    const door = (under: boolean) => renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: null, reload: async () => {}, onHome: noop, focusPerson: null, under }));
+    expect(door(true)).toMatch(/<div class="wall-view wall-view-day"[^>]* inert=""/);
     expect(door(false)).not.toContain('inert');
     expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<div className="wall-home" inert={under}>');
     expect(source('client/src/wall/wall-memories.css')).toContain('.wall-home[inert], .wall-view[inert] { visibility: hidden; }');

@@ -78,7 +78,7 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
           : page === 'week' ? <>{addEvent}<WallWeekNav /></> : null}
       />
       <div className="wall-view-body wall-month-body" hidden={page !== 'month'}>
-        <WallMonth model={model} data={month.data} kept={month.kept} failed={month.failed} now={now} visible={page === 'month'} weather={panel.blocks.map?.weather} />
+        <WallMonth model={model} data={month.data} kept={month.kept} failed={month.failed} now={now} visible={page === 'month'} weather={panel.blocks.calendar?.weather} />
       </div>
       <div className="wall-view-body" hidden={page !== 'today'}>
         <WallDay panel={panel} onMemories={onMemories} />

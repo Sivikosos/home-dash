@@ -18,7 +18,6 @@
 
 @import '../../design/tokens.css';
 @import './narration.css';
-@import './guided.css';
 
 * { box-sizing: border-box; }
 

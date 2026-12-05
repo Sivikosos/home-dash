@@ -100,7 +100,7 @@ describe('the stamp on every answer (A1)', () => {
     const quiet = spyOn(console, 'error').mockImplementation(() => undefined);   // the router logs the synthetic crash
     try {
       const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes()];
-      expect(routes.length).toBeGreaterThan(150);                          // the corpus is not empty (CLAUDE.md: audit the audit)
+      expect(routes.length).toBeGreaterThan(100);                          // the corpus is not empty (CLAUDE.md: audit the audit)
       const seen: Record<string, Set<string>> = {};
       const kinds: Record<string, Set<Outcome>> = {};
       for (const [who, headers] of Object.entries(callers)) {

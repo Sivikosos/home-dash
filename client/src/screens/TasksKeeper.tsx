@@ -6,7 +6,6 @@ import { TaskParent } from './TaskParent.tsx';
 import { TaskRecord } from './TaskRecord.tsx';
 import '../tasks.css';
 import { DeskMasthead } from '../desk-head.tsx';
-import { ZoneSettingsSection } from './ZoneSettings.tsx';
 import { forgetOpened, initialOpened, openedIdentity, useOpened, type IdentityRecord } from '../navigation.ts';
 import { saysGone } from '../read-failure.ts';
 
@@ -136,6 +135,5 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
     {problem?<p className="tasks-message" role="alert">{problem}</p>:view==='parent'&&(editorAt!==null||recordOf!==null)?<p className="tasks-message" role="status">{editorAt!==null?'Opening the task…':'Opening the two weeks…'}</p>:null}
     {!payload||!person?<p role="status">Opening the family lists…</p>:view==='edit'?<TaskEditor wall={wall} todayItems={payload.today.items.filter(item=>item.id===editing?.id)} onMark={mark} onSendBack={sendBack} person={person} people={payload.people} saved={editing} readAloud={payload.read_aloud} busy={busy} onSave={save} onBack={closeEditor} onArchive={editing?()=>act(async()=>{const id=editing.id,at=editorAtNow.current;await writing(()=>request(`/tasks/${encodeURIComponent(id)}/archive`,'POST'));await load();if(mounted.current&&sameEditor(editorAtNow.current,at))closeEditor();}):undefined}/>:view==='record'&&record?<TaskRecord record={record.value} person={person} people={payload.people} busy={busy} onBack={closeRecord} onSendBack={sendBack} onPardon={(task_id,day,undo)=>act(async()=>{await writing(()=>request('/pardons',undo?'DELETE':'POST',{task_id,user_id:payload.user_id,day}));await rereadRecord(payload.user_id);await load();})}/>:<TaskParent key={payload.user_id} wall={wall} deskHead={!!onLeave} payload={payload} selectedDay={day} busy={busy} onPick={id=>{setUser(id);closeEditor();closeRecord();}} onDay={setDay} onEdit={saved=>{openEditor(editorLevel(payload.user_id,saved.id));}} onAdd={()=>{openEditor(editorLevel(payload.user_id,null));}} onRecord={()=>act(async()=>{const ask=++recordAsk.current,of=payload.user_id;const value=await request<TasksRecordPayload>(`/record?user=${encodeURIComponent(of)}`);if(mounted.current&&recordAsk.current===ask){closeEditor();setRecord({person:of,value});setRecordOf(of);}})} onSendBack={sendBack} onMark={mark} onPin={pin=>run(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}/pin`,'POST',{pin}));await load();})} onRead={read_aloud=>act(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}`,'PATCH',{read_aloud}));await load();})}/>}
     {/* Kept mounted (hidden) under an open editor or record, so Back finds the list at its full height and its spot (ISC-45). */}
-    {payload?<div hidden={view!=='parent'}><ZoneSettingsSection request={request}/></div>:null}
   </div>;
 }

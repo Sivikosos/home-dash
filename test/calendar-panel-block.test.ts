@@ -153,7 +153,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
       ]),
     );
 
-    expect(Object.keys(expected).length).toBeGreaterThan(5);
+    expect(Object.keys(expected).length).toBeGreaterThan(3);
     expect(Object.keys(served.widgets)).toContain('calendar');
     for (const key of Object.keys(expected)) {
       expect({ key, widget: JSON.stringify(served.widgets[key]) }).toEqual({

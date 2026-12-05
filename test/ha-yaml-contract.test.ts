@@ -6,7 +6,7 @@ import { createApp } from '../server/app.ts';
 import { createUser, mintToken, setGrants } from '../server/auth.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
 import { dayOf, shiftDay, tz } from '../server/modules/calendar/time.ts';
-import { seed, userId } from '../server/seed.ts';
+import { seed } from '../server/seed.ts';
 
 const YAML_PATH = join(
   import.meta.dir,
@@ -108,21 +108,19 @@ afterEach(() => {
 });
 
 describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command contract', () => {
-  test('pat-and-zone-mode.yaml parses cleanly via Bun.YAML.parse and all 4 rest_command entries plus quoted speech return HTTP 200', async () => {
+  test('pat-and-zone-mode.yaml parses cleanly via Bun.YAML.parse and all 3 rest_command entries plus quoted speech return HTTP 200', async () => {
     const yamlText = readFileSync(YAML_PATH, 'utf8');
     const parsed = Bun.YAML.parse(yamlText) as ParsedHaConfig;
     expect(parsed.rest_command).toBeDefined();
-    expect(parsed.script).toBeDefined();
-    expect(parsed.script?.zone_mode).toBeDefined();
+    expect(parsed.script).toBeUndefined();
     expect(Array.isArray(parsed.automation)).toBe(true);
-    expect(parsed.automation?.length).toBe(4);
+    expect(parsed.automation?.length).toBe(3);
 
     const restCommands = parsed.rest_command!;
     expect(Object.keys(restCommands)).toEqual([
       'burrow_dinner_voice',
       'burrow_countdown_voice',
       'burrow_calendar_event_voice',
-      'burrow_zone_mode',
     ]);
 
     const app = createApp(join(tmp, 'ha.sqlite'));
@@ -137,12 +135,6 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
       });
       setGrants(app.db, patUser.id, ['calendar', 'grocery']);
       const patToken = mintToken(app.db, 'Pat HA Voice', [...PAT_HOUSE_SCOPES], patUser.id);
-      const zoneToken = mintToken(
-        app.db,
-        'Pat Zone Mode',
-        ['tasks:read', 'tasks:write', 'tasks:keeper'],
-        userId('Alex'),
-      );
       process.env.BURROW_PAT_USERNAME = 'pat';
       process.env.BURROW_PAT_TOKEN_ID = patToken.id;
 
@@ -163,14 +155,13 @@ describe('ISC-45, ISC-54 Home Assistant pat-and-zone-mode.yaml rest_command cont
         expect(typeof parsedJson).toBe('object');
 
         const pathname = new URL(cmd.url).pathname;
-        const token = name === 'burrow_zone_mode' ? zoneToken.token : patToken.token;
         const res = await app.fetch(
           new Request(`http://burrow.local${pathname}`, {
             method: cmd.method ?? 'POST',
             headers: {
               host: 'burrow.local',
               origin: 'http://burrow.local',
-              authorization: `Bearer ${token}`,
+              authorization: `Bearer ${patToken.token}`,
               'content-type': 'application/json',
             },
             body: rendered,

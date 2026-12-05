@@ -7,10 +7,11 @@ import { house, cleanupTasks } from './fixtures/tasks.ts';
 
 afterEach(cleanupTasks);
 
-// Gringotts ISA D8: gringotts took 11, shifting tasks to 15 and copywork to 16.
-test('successor to chores-schema: tasks occupies index 6 immediately before map',()=>{
-  expect(MODULES[6]).toBe(tasks);
-  expect(MODULES[7]!.id).toBe('map');
+// Scriptorium and map removed: tasks is now the last module at index 5.
+test('successor to chores-schema: tasks occupies index 5, the last registered module',()=>{
+  expect(MODULES[5]).toBe(tasks);
+  expect(MODULES.some(m=>m.id==='map')).toBe(false);
+  expect(MODULES.some(m=>m.id==='scriptorium')).toBe(false);
   expect(MODULES.some(m=>m.id==='chores')).toBe(false);
   const {app}=house();
   expect(app.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'chores_%'").all()).toEqual([]);

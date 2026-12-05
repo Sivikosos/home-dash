@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type MapPanelBlock, type WallMusicList } from '../../api.ts';
+import { api, type WallRoom, type WallMusicList } from '../../api.ts';
 import { musicCard } from './music.ts';
 import { wallKeepRoom, wallMusicChips, wallNowPlaying, wallPlayRooms } from './music-live.ts';
 import { useWallMusic, type WallMusic } from './useWallMusic.ts';
@@ -20,13 +20,13 @@ const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"
  * turning record and the button's own label, never by colour alone (ISC-9).
  */
 export function MusicCard({
-  map,
+  rooms,
   busy,
   problem,
   onMedia,
   music,
 }: {
-  map: MapPanelBlock | null | undefined;
+  rooms: WallRoom[] | null | undefined;
   busy: boolean;
   problem: string;
   onMedia: (entityId: string, action: 'play' | 'pause') => void;
@@ -39,7 +39,7 @@ export function MusicCard({
   const live = music ?? own;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const view = musicCard(map, last);
+  const view = musicCard(rooms, last);
   // The room the wall itself paused, and when: the card keeps it until it is played again or a while passes.
   const [pausedHere, setPausedHere] = useState<{ room: string; at: number } | null>(null);
   const np = live.state ? wallNowPlaying(live.state, last, wallKeepRoom(live.state, last, pausedHere, Date.now())) : null;

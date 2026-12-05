@@ -296,7 +296,7 @@ describe('house day', () => {
       console.log(JSON.stringify({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone, local, house: houseDay(),
         copy: kept(() => call('/api/m/grocery/state')) ?? null }));
     `;
-    const run = Bun.spawnSync(['bun', '--eval', script], { cwd: ROOT, env: { ...process.env, TZ: 'America/Los_Angeles' }, timeout: 15000 });
+    const run = Bun.spawnSync([process.execPath, '--eval', script], { cwd: ROOT, env: { ...process.env, TZ: 'America/Los_Angeles' }, timeout: 15000 });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     const out = JSON.parse(run.stdout.toString().trim().split('\n').pop()!);
     expect(out).toEqual({ zone: 'America/Los_Angeles', local: '2026-11-12', house: '2026-11-13', copy: null });

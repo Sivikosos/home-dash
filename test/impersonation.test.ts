@@ -196,14 +196,14 @@ describe('cookie actor impersonation', () => {
       auth_kind: 'password',
       glyph: '🕯',
     });
-    setGrants(app.db, guest.id, ['map']);
+    setGrants(app.db, guest.id, ['owlery']);
     const session = sessionFor(app, userId('Alex'), guest.id);
 
     const actor = resolveActor(app.db, request('/api/session', { cookie: session.cookie }));
 
     expectUser(actor, guest.id);
     expect(actor.via).toEqual({ id: userId('Alex'), name: 'Alex' });
-    expect(actor.scopes).toEqual(['core:read', 'map:read', 'map:write']);
+    expect(actor.scopes).toEqual(['core:read', 'owlery:read', 'owlery:write']);
   });
 
   test('invalid targets and a non-admin real user clear acting_as and fall back to self', () => {
@@ -425,18 +425,14 @@ describe('impersonation routes and payloads', () => {
     expect(homePayload.nav.some(({ href }) => href === '/admin')).toBe(false);
     expect(homePayload.impersonating).toEqual(sessionPayload.impersonating);
 
-    const deckRes = await app.fetch(
-      request('/api/m/scriptorium/decks', {
+    const owlRes = await app.fetch(
+      request('/api/m/owlery/owl', {
         method: 'POST',
         cookie: alex.cookie,
-        body: {
-          name: 'The route contract',
-          description: 'Wisdom for the impersonation route',
-        },
+        body: { portrait: 1, name: 'Impersonation owl' },
       }),
     );
-    expect(deckRes.status).toBe(200);
-    const deckId = (await json<{ id: string }>(deckRes)).id;
+    expect(owlRes.status).toBe(200);
 
     const grocery = await app.fetch(
       request('/api/m/grocery/items', {
@@ -450,11 +446,11 @@ describe('impersonation routes and payloads', () => {
 
     expect(
       app.db
-        .query<{ created_by: string }, [string]>(
-          'SELECT created_by FROM decks WHERE id = ?',
+        .query<{ user_id: string }, [string]>(
+          'SELECT user_id FROM owlery_owls WHERE user_id = ?',
         )
-        .get(deckId),
-    ).toEqual({ created_by: userId('Nora') });
+        .get(userId('Nora')),
+    ).toEqual({ user_id: userId('Nora') });
     expect(
       app.db
         .query<{ added_by: string | null }, [string]>(
@@ -466,13 +462,13 @@ describe('impersonation routes and payloads', () => {
       app.db
         .query<{ action: string; actor: string; via: string | null }, []>(
           `SELECT action, actor, via FROM audit_log
-            WHERE action IN ('scriptorium.deck.create', 'grocery.item.add')
+            WHERE action IN ('owlery.owl.claim', 'grocery.item.add')
             ORDER BY id`,
         )
         .all(),
     ).toEqual([
       {
-        action: 'scriptorium.deck.create',
+        action: 'owlery.owl.claim',
         actor: `user:${userId('Nora')}`,
         via: `user:${userId('Alex')}`,
       },
@@ -848,8 +844,6 @@ describe('impersonation client', () => {
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
     expect(source).toContain("if (path === '/panel') return <Panel />;");
-    // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
-    expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
   });
 
   test('the person editor offers safe impersonation only for enabled non-admin people', () => {

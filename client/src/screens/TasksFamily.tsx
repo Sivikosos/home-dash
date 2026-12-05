@@ -7,7 +7,7 @@ import { back } from '../navigation.ts';
 import '../tasks.css';
 
 type FamilyGirl = TasksFamilyPayload['lists'][number];
-type FamilyParts = FamilyGirl['zones'][number]['parts'];
+type FamilyParts = FamilyGirl['habits'][number]['parts'];
 type EditTask = (person: FamilyGirl, taskId: string, row: HTMLButtonElement) => void;
 function PartStates({ parts }: { parts: FamilyParts }) {
   return <span className="tasks-family-parts">{parts.map(({ part, state }) => <span key={part} aria-label={`${TASK_PART_LABEL[part]}: ${state === 'done' ? 'done' : state === 'sent_back' ? 'sent back' : 'not yet'}`}>
@@ -33,7 +33,6 @@ function FamilyCard({ girl, go, onEdit }: { girl: FamilyGirl; go: (href: string)
         <PartStates parts={habit.parts}/>
       </button>
     </li>)}</ul></section> : null}
-    {!finished && girl.zones.length ? <section className="tasks-family-section" aria-label={`${girl.name}’s zones`}><h3 className="label">Zones</h3><ul>{girl.zones.map(zone => <li key={zone.id}><button type="button" className="tasks-family-row" data-task-id={zone.id} aria-label={`Edit ${zone.name} for ${girl.name}`} onClick={event=>onEdit?.(girl,zone.id,event.currentTarget)}><span className="tasks-family-task">{zone.name.replace(/ zone$/i,'')}</span><PartStates parts={zone.parts}/></button></li>)}</ul></section> : null}
     {!finished && girl.open.length ? <section className="tasks-family-section" aria-label={`${girl.name}’s open tasks`}><h3 className="label">Open</h3><ul>{girl.open.map(item => <li className="tasks-family-open" key={`${item.id}:${item.part}`}>
       <button type="button" className="tasks-family-row tasks-family-open-row" data-task-id={item.id} aria-label={`Edit ${item.name} · ${TASK_PART_LABEL[item.part]} for ${girl.name}`} onClick={event=>onEdit?.(girl,item.id,event.currentTarget)}><span aria-hidden="true">{item.sent_back ? '↩' : '□'}</span><span>{item.name}<small>{TASK_PART_LABEL[item.part]}{item.sent_back ? ' · sent back' : ''}</small></span></button>
     </li>)}</ul></section> : null}
