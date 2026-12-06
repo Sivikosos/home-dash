@@ -114,6 +114,8 @@ export interface WallFrontPageProps {
   patActive: boolean;
   /** Open the memories viewer on the Pensieve photo at this address (ISC-46). */
   openPhoto: (src: string) => void;
+  /** Open the weather detail overlay. */
+  onWeatherClick?: () => void;
 }
 
 /**

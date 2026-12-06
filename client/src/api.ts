@@ -787,6 +787,20 @@ export type MapWeather = {
   forecast: MapWeatherDay[];
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
+  /** The geocoded city name from the Open-Meteo path; absent for HA-sourced weather. */
+  cityName?: string;
+};
+/** One hour in a city lookup (every 2 hours). */
+export type WeatherHour = { time: string; condition: string; temperature: number | null; precipitation_probability: number | null };
+/** Hourly forecast entries for one day. */
+export type WeatherDayHourly = { day: string; hours: WeatherHour[] };
+/** Full weather lookup result with hourly data for any city. */
+export type WeatherLookupView = {
+  cityName: string;
+  now: MapWeather['now'];
+  forecast: MapWeatherDay[];
+  forecast_at: string;
+  hourly: WeatherDayHourly[];
 };
 export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';

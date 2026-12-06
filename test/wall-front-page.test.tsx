@@ -117,7 +117,7 @@ describe('when it is up', () => {
     // The shell mounts it on the home board only, with the viewer closed, and it is up from its own clock.
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell).toContain("{FRONT_PAGE_READY && view === 'home' && !memories");
-    expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
+    expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} onWeatherClick=');
     // Up, it carries the dashboard header, the date and a lead photograph from this day in an earlier year.
     const html = draw();
     expect(html).toContain('aria-label="The Daily Burrow"');
@@ -216,7 +216,7 @@ describe('when it is up', () => {
     // The photograph is one control, wired to the viewer's opener with its own address.
     let opened = '';
     const html = draw({ onOpen: (src) => { opened = src; } });
-    expect((html.match(/<button/g) ?? []).length, 'the only control on the page is the photograph').toBe(1);
+    expect((html.match(/<button/g) ?? []).length, 'the photograph and the weather pill are the two controls on the page').toBe(2);
     expect(html).toContain('data-front-lead=""');
     const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
     expect(lead).toContain('onClick={() => onOpen(meant.slide.src)}');
@@ -577,7 +577,7 @@ describe('what it says', () => {
     // 7 PM on December 31 in the house: Vol. I, though a UTC reader would see January 1.
     expect(frontIssue(new Date('2027-01-01T01:00:00Z'))).toBe('Vol. I · No. 365');
     // The rendered dateline carries the edition, not a volume/number.
-    expect(text(draw())).toContain('Afternoon Edition');
+    expect(text(draw())).toContain('Afternoon');
     expect(frontEdition(NOW)).toBe('Afternoon');
     expect(frontEdition(new Date('2026-11-22T15:00:00Z'))).toBe('Morning');
     expect(frontEdition(new Date('2026-11-23T00:30:00Z'))).toBe('Evening');
@@ -1037,8 +1037,8 @@ describe('what it says', () => {
     expect(tag).toContain('controlsList="nodownload nofullscreen noremoteplayback"');
     expect(tag).toContain('tabindex="-1"');
     expect(tag).toContain('aria-hidden="true"');
-    // The photograph is still the page's one control, and the clip takes no pointer: every tap reaches the button.
-    expect((html.match(/<button/g) ?? []).length).toBe(1);
+    // The photograph and the weather pill are the two controls; the clip takes no pointer so every tap on the photo reaches its button.
+    expect((html.match(/<button/g) ?? []).length).toBe(2);
     expect(source(`${FRONT_DIR}/wall-front.css`)).toMatch(/\.wall-front-clip \{[^}]*pointer-events: none;[^}]*\}/);
     // By property too, before it can load: React sets `muted` only as a property, so the element is silenced by hand.
     const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);

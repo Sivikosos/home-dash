@@ -132,9 +132,9 @@ describe('another day', () => {
   test('another day: the shell hands the home board, every door and the front page the panel through that one rule', () => {
     const page = readFileSync(join(import.meta.dir, '../client/src/wall/WallPage.tsx'), 'utf8');
     expect(page).toContain('const panel = todaysPanel(board?.panel ?? null, now);');
-    // Four consumers (run ISA wall-kit A-R2 added The Daily Burrow's mount, calendar H3 the
-    // voice add's Undo card), each pinned below.
-    expect(page.match(/ panel=\{[^}]*\}/g)).toEqual([' panel={panel}', ' panel={panel}', ' panel={panel}', ' panel={panel}']);
+    // Five consumers (run ISA wall-kit A-R2 added The Daily Burrow's mount, calendar H3 the
+    // voice add's Undo card, weather overlay added its own), each pinned below.
+    expect(page.match(/ panel=\{[^}]*\}/g)).toEqual([' panel={panel}', ' panel={panel}', ' panel={panel}', ' panel={panel}', ' panel={panel}']);
     expect(page).toContain('<HomeBoard\n              panel={panel}');
     expect(page).toContain('<WallViewHost view={view} panel={panel}');
     expect(page).toContain('<FrontPage panel={panel} ');

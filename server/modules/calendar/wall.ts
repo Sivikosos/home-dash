@@ -23,6 +23,7 @@
 
 import type { DB } from '../../db.ts';
 import { badRequest, json, notFound } from '../../lib/http.ts';
+import { lookupCityWeather } from './open-meteo.ts';
 import { firstPanelAnswer } from '../../lib/lane-seams.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import type { PanelApiCtx } from '../../module.ts';
@@ -130,7 +131,13 @@ function monthPanelApi(ctx: PanelApiCtx): Response | null {
  * A-R1). With the lanes off the month is the only one, and anything else under
  * `/api/panel/m/calendar/` is a 404.
  */
-export function calendarPanelApi(ctx: PanelApiCtx): Promise<Response | null> {
+export async function calendarPanelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  if (ctx.method === 'GET' && ctx.subPath === '/weather/lookup') {
+    const city = new URL(ctx.req.url).searchParams.get('city') ?? '';
+    const result = await lookupCityWeather(city.trim(), new Date());
+    if (!result) throw notFound();
+    return json(result);
+  }
   return firstPanelAnswer(ctx, monthPanelApi, [
     [week, week.weekPanelApi],
     [wallWrite, wallWrite.writePanelApi],

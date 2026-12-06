@@ -52,6 +52,8 @@ export type WeatherView = {
    * (ISC-32), as it rechecks the reading now.
    */
   forecast_at: string | null;
+  /** The geocoded city name, set by the Open-Meteo path only (not HA). */
+  cityName?: string;
 };
 
 /** Weather older than this is not current (ISC-32). */

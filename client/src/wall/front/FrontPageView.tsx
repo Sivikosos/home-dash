@@ -38,6 +38,7 @@ export type FrontPageViewProps = {
   onOpen: (src: string) => void;
   onClipFailed?: (src: string) => void;
   kit?: KitLists;
+  onWeatherClick?: () => void;
 };
 
 // ---- tick marks and numerals for the watch clock face (computed once) ----
@@ -184,7 +185,7 @@ function LiveStopOrHeadline({ headline, kit }: { headline: ReactNode; kit?: KitL
   return <StopOrHeadline running={useFrontTimersRunning()} headline={headline} kit={kit} />;
 }
 
-export function FrontPageView({ panel, now, lost, lead, timers, leaving = false, motionHeld = false, onOpen, onClipFailed, kit }: FrontPageViewProps) {
+export function FrontPageView({ panel, now, lost, lead, timers, leaving = false, motionHeld = false, onOpen, onClipFailed, kit, onWeatherClick }: FrontPageViewProps) {
   const blocks = panel?.blocks;
   const people = useWallPeople();
   const day = houseDay(now);
@@ -241,7 +242,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
           </div>
           <div className="wf-hdr-sep" aria-hidden="true" />
           {sky ? (
-            <div className="wf-hdr-weather">
+            <button className="wf-hdr-weather" onClick={onWeatherClick} data-front-interact="" aria-label="Open weather detail">
               <KitPicture place="wx" name={sky.mark} on="card" size={32} kit={kit} />
               <div className="wf-hdr-weather-info">
                 <div className="wf-hdr-weather-main">
@@ -253,7 +254,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   </div>
                 ) : null}
               </div>
-            </div>
+            </button>
           ) : null}
           <div className="wf-hdr-spacer" />
           {dateBlock}

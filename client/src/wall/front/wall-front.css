@@ -42,6 +42,7 @@
   display: flex; align-items: center; gap: 10px; flex-shrink: 0;
   background: var(--surface-2); border-radius: 999px;
   padding: 8px 18px; border: 1px solid var(--surface-3);
+  font-family: var(--wall-serif); cursor: pointer;
 }
 .wf-hdr-weather img { flex-shrink: 0; }
 .wf-hdr-weather-info { display: flex; flex-direction: column; gap: 2px; }

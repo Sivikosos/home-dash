@@ -169,5 +169,122 @@ export function panelWeatherOpenMeteo(at: Date): WeatherView | undefined {
     s.triedAt = at.getTime();
     s.reading = doRefresh(s, at.getTime());
   }
-  return s.view ?? undefined;
+  if (!s.view) return undefined;
+  return { ...s.view, cityName: s.coords?.name ?? city };
+}
+
+// ---------------------------------------------------------------- weather lookup with hourly
+
+/** One hour's forecast in the lookup view: every two hours for the selected day. */
+export type WeatherHour = {
+  time: string;   // "HH:MM"
+  condition: string;
+  temperature: number | null;
+  precipitation_probability: number | null;
+};
+
+/** One day's worth of two-hourly forecast entries. */
+export type WeatherDayHourly = { day: string; hours: WeatherHour[] };
+
+/** Full lookup result: current + 7-day daily + 7-day hourly (every 2 h), plus the geocoded city name. */
+export type WeatherLookupView = {
+  cityName: string;
+  now: WeatherView['now'];
+  forecast: WeatherView['forecast'];
+  forecast_at: string;
+  hourly: WeatherDayHourly[];
+};
+
+type LookupCacheEntry = { coords: Coords; view: WeatherLookupView; fetchedAt: number };
+const lookupCache = new Map<string, LookupCacheEntry>();
+const LOOKUP_TTL_MS = 30 * 60_000;
+
+async function fetchLookupWeather(coords: Coords, at: number): Promise<WeatherLookupView | null> {
+  const url =
+    `https://api.open-meteo.com/v1/forecast` +
+    `?latitude=${coords.lat}&longitude=${coords.lon}` +
+    `&current=temperature_2m,weather_code,is_day` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
+    `&hourly=temperature_2m,weather_code,precipitation_probability,is_day` +
+    `&temperature_unit=celsius&timezone=auto&forecast_days=7&timeformat=iso8601`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const json = await res.json() as {
+    current?: { weather_code?: number | null; temperature_2m?: number | null; is_day?: number | null };
+    daily?: { time?: string[]; weather_code?: (number | null)[]; temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[] };
+    hourly?: { time?: string[]; weather_code?: (number | null)[]; temperature_2m?: (number | null)[]; precipitation_probability?: (number | null)[]; is_day?: (number | null)[] };
+  };
+
+  const cur = json.current;
+  const code = typeof cur?.weather_code === 'number' ? cur.weather_code : null;
+  const isDay = cur?.is_day !== 0;
+  const observedAt = new Date(at).toISOString();
+
+  const now: WeatherView['now'] = code !== null ? {
+    condition: wmoCondition(code, isDay),
+    temperature: typeof cur?.temperature_2m === 'number' ? cur.temperature_2m : null,
+    unit: '°C',
+    observed_at: observedAt,
+    stale: false,
+  } : null;
+
+  const daily = json.daily;
+  const times = daily?.time ?? [];
+  const codes = daily?.weather_code ?? [];
+  const highs = daily?.temperature_2m_max ?? [];
+  const lows = daily?.temperature_2m_min ?? [];
+  const forecast = times
+    .map((day, i) => ({
+      day,
+      condition: typeof codes[i] === 'number' ? wmoCondition(codes[i] as number, true) : '',
+      high: typeof highs[i] === 'number' ? highs[i] as number : null,
+      low: typeof lows[i] === 'number' ? lows[i] as number : null,
+    }))
+    .filter((d) => d.condition || d.high !== null || d.low !== null);
+
+  const hTimes = json.hourly?.time ?? [];
+  const hCodes = json.hourly?.weather_code ?? [];
+  const hTemps = json.hourly?.temperature_2m ?? [];
+  const hRain = json.hourly?.precipitation_probability ?? [];
+  const hIsDay = json.hourly?.is_day ?? [];
+
+  const dayMap = new Map<string, WeatherHour[]>();
+  for (let i = 0; i < hTimes.length; i++) {
+    const timeStr = hTimes[i] as string;
+    const hour = parseInt(timeStr.slice(11, 13), 10);
+    if (hour % 2 !== 0) continue;
+    const day = timeStr.slice(0, 10);
+    const hCode = typeof hCodes[i] === 'number' ? hCodes[i] as number : null;
+    if (!dayMap.has(day)) dayMap.set(day, []);
+    dayMap.get(day)!.push({
+      time: timeStr.slice(11, 16),
+      condition: hCode !== null ? wmoCondition(hCode, hIsDay[i] !== 0) : '',
+      temperature: typeof hTemps[i] === 'number' ? hTemps[i] as number : null,
+      precipitation_probability: typeof hRain[i] === 'number' ? hRain[i] as number : null,
+    });
+  }
+
+  const hourly: WeatherDayHourly[] = [...dayMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, hours]) => ({ day, hours }));
+
+  return { cityName: coords.name, now, forecast, forecast_at: observedAt, hourly };
+}
+
+/**
+ * Look up current + 7-day daily + 7-day hourly (every 2 h) for any city name.
+ * Results are cached 30 minutes. Returns null when the city cannot be geocoded
+ * or the network request fails.
+ */
+export async function lookupCityWeather(city: string, at: Date): Promise<WeatherLookupView | null> {
+  const key = city.toLowerCase().trim();
+  if (!key) return null;
+  const cached = lookupCache.get(key);
+  if (cached && at.getTime() - cached.fetchedAt < LOOKUP_TTL_MS) return cached.view;
+  const coords = cached?.coords ?? await geocode(city);
+  if (!coords) return null;
+  const view = await fetchLookupWeather(coords, at.getTime());
+  if (!view) return null;
+  lookupCache.set(key, { coords, view, fetchedAt: at.getTime() });
+  return view;
 }

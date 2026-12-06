@@ -43,7 +43,7 @@ export function FrontPage(props: WallFrontPageProps) {
   return <FrontTimerHoldsGate><FrontPageLayer {...props} /></FrontTimerHoldsGate>;
 }
 
-function FrontPageLayer({ panel, now, lost, patActive, openPhoto }: WallFrontPageProps) {
+function FrontPageLayer({ panel, now, lost, patActive, openPhoto, onWeatherClick }: WallFrontPageProps) {
   const held = useWallHeld();
   const timers = useFrontTimerHolds();
   const [state, apply] = useReducer((current: FrontState, input: FrontInput) => frontStep(current, input), Date.now(), frontStart);
@@ -105,7 +105,7 @@ function FrontPageLayer({ panel, now, lost, patActive, openPhoto }: WallFrontPag
   useEffect(() => {
     const onLeadTarget = (event: Event) => {
       const target = event.target instanceof Element ? event.target : null;
-      return Boolean(target?.closest('[data-front-lead]'));
+      return Boolean(target?.closest('[data-front-lead]') || target?.closest('[data-front-interact]'));
     };
     const touched = (event: Event) => {
       dispatch({ kind: 'touch', at: Date.now(), onLead: onLeadTarget(event) });
@@ -222,6 +222,7 @@ function FrontPageLayer({ panel, now, lost, patActive, openPhoto }: WallFrontPag
         motionHeld={patActive}
         onOpen={openPhoto}
         onClipFailed={onClipFailed}
+        onWeatherClick={onWeatherClick}
       />
     </div>
   );

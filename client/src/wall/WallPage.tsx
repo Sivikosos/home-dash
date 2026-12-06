@@ -23,6 +23,7 @@ import { TimersLayer, TimersProvider, useTimersNow } from './timers/Timers.tsx';
 import { wallMayReload } from './reload-rule.ts';
 import { createWallHold, WallHoldContext } from './hold.ts';
 import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
+import { WeatherOverlay } from './WeatherOverlay.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
@@ -159,6 +160,7 @@ function WallStage() {
   const [heardAt, setHeardAt] = useState<number | null>(null);
   const [musicBusy, setMusicBusy] = useState(false);
   const [musicProblem, setMusicProblem] = useState('');
+  const [showWeatherOverlay, setShowWeatherOverlay] = useState(false);
   const [scale, setScale] = useState(1);
   const lastTouch = useRef(Date.now());
   // What the stage shows as last set, written by setView and by the viewer's
@@ -324,7 +326,10 @@ function WallStage() {
           )}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
         {FRONT_PAGE_READY && view === 'home' && !memories
-          ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
+          ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} onWeatherClick={() => setShowWeatherOverlay(true)} />
+          : null}
+        {showWeatherOverlay
+          ? <WeatherOverlay panel={panel} now={now} onClose={() => setShowWeatherOverlay(false)} />
           : null}
         {/* What Pat just added by voice, with Undo (lane H, H3): read with the panel the moment her turn ends. Its z-index
             (108) sets it over Pat (50) and under the timers' cards (110, 120), so it mounts here and the timers' layer stays last. */}

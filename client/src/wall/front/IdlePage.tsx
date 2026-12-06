@@ -18,6 +18,7 @@ import { WallFacesProvider } from '../people/faces.tsx';
 import { CLIP_RETRY_AFTER_MS, clipMayTry, refusedClips } from './clip.ts';
 import { leadOrder, LEAD_TURN_MS, TURN_MS } from './front.ts';
 import { FrontPageView } from './FrontPageView.tsx';
+import { WeatherOverlay } from '../WeatherOverlay.tsx';
 import '../wall.css';
 
 type LeadTurn = { at: number; shownSrc: string | null; comingSrc: string | null; turning: boolean };
@@ -150,6 +151,8 @@ export function IdlePage() {
   // Open the photo in the pensieve viewer (new tab on /idle since there's no wall shell).
   const onOpen = useCallback((src: string) => { window.open(src, '_blank'); }, []);
 
+  const [showWeatherOverlay, setShowWeatherOverlay] = useState(false);
+
   return (
     <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <div
@@ -167,7 +170,11 @@ export function IdlePage() {
           timers={[]}
           onOpen={onOpen}
           onClipFailed={onClipFailed}
+          onWeatherClick={() => setShowWeatherOverlay(true)}
         />
+        {showWeatherOverlay
+          ? <WeatherOverlay panel={panel} now={now} onClose={() => setShowWeatherOverlay(false)} />
+          : null}
       </div>
     </WallFacesProvider>
   );
