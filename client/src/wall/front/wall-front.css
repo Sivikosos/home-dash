@@ -76,6 +76,7 @@
   background: var(--surface); border-radius: 6px; overflow: hidden;
   min-height: 0; min-width: 0;
   box-shadow: 3px 3px 0 var(--wall-shade-2);
+  color: var(--ink);
 }
 
 /* ---- kickers ---- */
