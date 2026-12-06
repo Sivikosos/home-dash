@@ -333,7 +333,6 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <span className="wf-countdown-date">{countdownDateLabel(countdown.date)}</span>
                 </div>
                 <div className="wf-countdown-main" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
-                  <Fitted as="b" className="wf-countdown-name" sizes={COUNT_NAME_SIZES} text={countdown.label} lines={1} />
                   {countdown.days_left >= 1 ? (
                     <div className="wf-countdown-row">
                       <b className="wf-countdown-num">{countdown.days_left}</b>
@@ -342,6 +341,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   ) : (
                     <span className="wf-countdown-num wf-countdown-today">{countdown.words}</span>
                   )}
+                  <Fitted as="b" className="wf-countdown-name" sizes={COUNT_NAME_SIZES} text={countdown.label} lines={1} />
                 </div>
                 <span className="wf-countdown-bar" aria-hidden="true">
                   <i style={{ '--p': Math.max(0, Math.min(100, Math.round((60 - countdown.days_left) / 60 * 100))) } as CSSProperties} />
