@@ -545,7 +545,7 @@ class InMemoryDemoHomeAssistant {
     this.states.set('weather.forecast_home', {
       entity_id: 'weather.forecast_home',
       state: 'partlycloudy',
-      attributes: { temperature: 72, temperature_unit: '°F' },
+      attributes: { temperature: 15, temperature_unit: '°C' },
       last_updated: new Date().toISOString(),
     });
     for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
