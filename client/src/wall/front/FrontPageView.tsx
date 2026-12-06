@@ -22,7 +22,7 @@ import type { TimerFront } from '../timers/Timers.tsx';
 import { useFrontTimersRunning } from './timers-read.ts';
 import { LeadPhoto, type LeadEntry } from './LeadPhoto.tsx';
 import {
-  agoWords, aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontIssue,
+  agoWords, aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontEdition,
   heardAt, leadCaption, leadHeadline,
 } from './front.ts';
 import './wall-front.css';
@@ -195,14 +195,12 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
 
   const sky = lost ? null : currentWeather(blocks?.calendar?.weather, now);
   const today = lost ? null : forecastFor(blocks?.calendar?.weather, day, now);
-  const weatherHeld = sky === null;
-
   const calendar = blocks?.calendar;
   const calendarHeld = lost !== null || !calendarHeard(calendar, now);
   const ahead = calendarHeld ? { rows: [], more: 0 } : dayAhead(calendar, now);
   const lastHeard = heardAt(calendar);
 
-  const held = (weatherHeld && lost !== null ? 1 : 0) + (calendarHeld ? 1 : 0);
+  const held = calendarHeld ? 1 : 0;
 
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
   const board = blocks?.tasks;
@@ -228,7 +226,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
       <div className="wf-hdr-dateline">{frontDate(now)}</div>
       {heldWords
         ? <div className="wf-hdr-datekw wf-hdr-held" data-front-held="">{heldWords}</div>
-        : <div className="wf-hdr-datekw">{frontIssue(now)}</div>}
+        : <div className="wf-hdr-datekw">{frontEdition(now)} Edition</div>}
     </div>
   );
 
@@ -260,14 +258,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                 ) : null}
               </div>
             </div>
-          ) : (
-            <div className="wf-hdr-weather wf-hdr-weather-held" data-front-held="">
-              <div className="wf-hdr-weather-info">
-                <div className="wf-hdr-weather-not-printed">Not printed</div>
-                <div className="wf-hdr-weather-reason">{lost ? 'The house has not answered' : 'No reading from the house'}</div>
-              </div>
-            </div>
-          )}
+          ) : null}
           <div className="wf-hdr-spacer" />
           {dateBlock}
           <div className="wf-hdr-balancer" aria-hidden="true" />

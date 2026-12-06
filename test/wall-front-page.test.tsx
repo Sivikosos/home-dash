@@ -576,8 +576,8 @@ describe('what it says', () => {
     expect(frontIssue(new Date('2027-01-01T06:00:00Z'))).toBe('Vol. II · No. 1');
     // 7 PM on December 31 in the house: Vol. I, though a UTC reader would see January 1.
     expect(frontIssue(new Date('2027-01-01T01:00:00Z'))).toBe('Vol. I · No. 365');
-    // The rendered dateline carries the same words.
-    expect(text(draw())).toContain('Vol. I · No. 326');
+    // The rendered dateline carries the edition, not a volume/number.
+    expect(text(draw())).toContain('Afternoon Edition');
     expect(frontEdition(NOW)).toBe('Afternoon');
     expect(frontEdition(new Date('2026-11-22T15:00:00Z'))).toBe('Morning');
     expect(frontEdition(new Date('2026-11-23T00:30:00Z'))).toBe('Evening');
@@ -1114,12 +1114,10 @@ describe('what it says', () => {
     expect(words).not.toContain('Eight Years Ago Today');
   });
 
-  test('lost the house: the front page says so in words, holds the calendar and the weather, and never prints yesterday\'s items as today\'s', () => {
+  test('lost the house: the front page says so in words, holds the calendar, and never prints yesterday\'s items as today\'s', () => {
     const lost = text(draw({ lost: 'Lost the house · last heard 2:10 PM' }));
-    expect(lost).toContain('Not printed');
-    expect(lost).toContain('The house has not answered');
     expect(lost).toContain('The Calendar Has Not Called In');
-    expect(lost).toContain('Two stories held · see within');
+    expect(lost).toContain('One story held · see within');
     expect(lost).not.toContain("Cora's piano lesson");
     // A calendar out of step says so too, with when it was last heard.
     const stale = text(draw({ panel: panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true }) } }) }));

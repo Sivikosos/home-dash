@@ -47,9 +47,6 @@
 .wf-hdr-weather-info { display: flex; flex-direction: column; gap: 2px; }
 .wf-hdr-weather-main { font-size: 20px; color: var(--ink); line-height: 1; }
 .wf-hdr-weather-sub  { font-size: 20px; color: var(--ink-2); line-height: 1; }
-.wf-hdr-weather-held { background: var(--surface-3); }
-.wf-hdr-weather-not-printed { font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1; }
-.wf-hdr-weather-reason      { font-size: 20px; color: var(--ink-2); line-height: 1; }
 
 .wf-hdr-spacer { flex: 1; }
 
