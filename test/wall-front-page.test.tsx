@@ -118,9 +118,9 @@ describe('when it is up', () => {
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell).toContain("{FRONT_PAGE_READY && view === 'home' && !memories");
     expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
-    // Up, it carries its masthead, the date and a lead photograph from this day in an earlier year.
+    // Up, it carries the dashboard header, the date and a lead photograph from this day in an earlier year.
     const html = draw();
-    expect(html).toContain('alt="The Daily Burrow"');
+    expect(html).toContain('aria-label="The Daily Burrow"');
     expect(text(html)).toContain('Sunday, November 22, 2026');
     expect(html).toContain(`src="${SLIDES[0]!.src}"`);
     expect(text(html)).toContain('Eight Years Ago Today');
@@ -526,7 +526,7 @@ describe('the page and a running timer', () => {
 });
 
 describe('what it says', () => {
-  test('items: the next events with their faces, the weather, the nearest countdown, tonight\'s dinner, the note and the four kids\' rings, each in words', () => {
+  test('items: the next events with their faces, the weather, the nearest countdown and the rings, each in words', () => {
     const html = draw();
     const words = text(html);
     // The day ahead: only events still to come, next first, at most three, the count in the headline.
@@ -541,22 +541,19 @@ describe('what it says', () => {
     expect(words).toContain('next');
     expect(html).toContain('data-event-faces="u-cora"');
     expect(html).toContain('data-event-faces="u-delia u-mama"');
-    // The weather, the supper, the countdown, the note.
+    // The weather and the countdown.
     expect(words).toContain('61°');
     expect(words).toContain('Partly cloudy');
     expect(words).toContain('High 64° · Low 45°');
-    expect(words).toContain('Potato soup');
     expect(html).toContain('data-front-countdown="c1"');
     expect(words).toMatch(/4 days until Lake trip/);
-    expect(html).toContain('data-front-item="note"');
     // Six rings, each with a name and a count in words; a finished one says so and wears a tick.
     expect(html.match(/class="wall-front-girl"/g)?.length).toBe(6);
     expect(words).toContain('All done!');
     expect(html).toContain('data-done="true"');
     expect(html).toContain('wall-front-tick');
-    // Nothing missing is drawn as an empty item: no dinner, no countdown, no note says so once, in words.
+    // No events on a bare calendar: the day ahead says so.
     const bare = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [], note: null }, calendar: calendar([]) } }) }));
-    expect(bare).toContain('No supper, countdown or note on the board yet');
     expect(bare).toContain('Nothing More on the Calendar Today');
   });
 

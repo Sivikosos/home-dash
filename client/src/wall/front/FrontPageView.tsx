@@ -1,26 +1,9 @@
 /**
- * The Daily Burrow as drawn (run ISA wall-kit F5; approved
- * mockup beats-3-daily-burrow.html): a plain function of what the front page
- * knows, with no clock and no timer of its own, so a test renders every state.
- * FrontPage.tsx holds the state and hands it in.
- *
- * A sheet of newsprint on the wall's ground. The head: the weather ear, the
- * family's masthead, the clock ear with the edition. The dateline: volume and
- * number, the date, the edition. The lead story: its headline (or STOP PRESS
- * while a timer runs, ISC-108), the lead photograph (LeadPhoto.tsx) and its
- * caption. The news (ISC-43): the day ahead with each event's faces, tonight's
- * supper, the nearest countdown, the family's note, and the chore report of
- * the girls' rings, each as a short item in words. The foot says what a touch
- * does.
- *
- * A story the wall cannot vouch for is not printed stale (ISC-110): when the
- * wall has lost the house, or the calendar is not today's or not in step, the
- * item says so in words in a ruled box, and the dateline counts what is held.
- *
- * The paper is the same in every look (its own --news tokens); a look changes
- * only the ground round it and the red or teal of the kickers. Every word is
- * 20 px or more; no state is told by colour alone (a finished girl's ring has
- * a tick and "All done!", the next event is set in bold and marked "next").
+ * The Daily Burrow as drawn — dashboard layout (approved mockup var/mockup-idle.html).
+ * A layer over the home board. Header across the full width, then two columns:
+ * left (44%) — watch placeholder (rows 1-2) + countdown (row 3);
+ * right (56%) — memory/photo (row 1) + day ahead (row 2) + chore tracker (row 3).
+ * FrontPage.tsx holds the state and hands it in; this is a pure function of its props.
  */
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CalendarCountdown } from '../../api.ts';
@@ -31,19 +14,15 @@ import { EventPeople } from '../people/EventPeople.tsx';
 import { PersonMark } from '../people/PersonMark.tsx';
 import { useWallPeople } from '../people/faces.tsx';
 import { workOf } from '../people/match.ts';
-import { dinnerOn } from '../dinner/dinner.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
 import { currentWeather, forecastFor } from '../weather/sky.ts';
-import { readNote } from '../note/ink.ts';
-import { NoteSheet } from '../note/NoteSheet.tsx';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
 import type { TimerFront } from '../timers/Timers.tsx';
 import { useFrontTimersRunning } from './timers-read.ts';
 import { LeadPhoto, type LeadEntry } from './LeadPhoto.tsx';
-import { Masthead } from './Masthead.tsx';
 import {
-  aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontEdition, frontIssue,
+  agoWords, aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontIssue,
   heardAt, leadCaption, leadHeadline,
 } from './front.ts';
 import './wall-front.css';
@@ -51,29 +30,42 @@ import './wall-front.css';
 export type FrontPageViewProps = {
   panel: WallPanel | null;
   now: Date;
-  /** The header's words when the wall has lost the house, else null. */
   lost: string | null;
-  /** The lead photograph, and the one the page is turning to; null when today has no photograph. */
   lead: { shown: LeadEntry; coming: LeadEntry | null } | null;
-  /**
-   * The running timers, soonest first, as the timers' own front view gives them; left out, the page reads them
-   * live in one small leaf (StopOrHeadline), so only STOP PRESS draws again each second.
-   */
   timers?: readonly TimerFront[];
-  /** A touch is taking the page down: it fades and still catches the finger. */
   leaving?: boolean;
-  /** Pat is up: a moving lead photograph holds still until she is gone (ISC-114). */
   motionHeld?: boolean;
   onOpen: (src: string) => void;
   onClipFailed?: (src: string) => void;
   kit?: KitLists;
 };
 
+// ---- tick marks and numerals for the watch clock face (computed once) ----
+const CLOCK_TICKS = Array.from({ length: 60 }, (_, i) => {
+  const major = i % 5 === 0;
+  const rad = (i * 6) * Math.PI / 180;
+  const r1 = major ? 155 : 162;
+  return {
+    key: i, x1: 250 + r1 * Math.sin(rad), y1: 250 - r1 * Math.cos(rad),
+    x2: 250 + 169 * Math.sin(rad), y2: 250 - 169 * Math.cos(rad),
+    stroke: major ? '#5c4018' : '#8a652d', strokeWidth: major ? 2 : 1,
+  };
+});
+const CLOCK_NUMERALS = Array.from({ length: 12 }, (_, i) => {
+  const n = i + 1;
+  const rad = n * 30 * Math.PI / 180;
+  return { key: n, x: 250 + 139 * Math.sin(rad), y: 250 - 139 * Math.cos(rad) };
+});
+
+// ---- font-size step lists for Fitted ----
+const HEADLINE_SIZES = [32, 30, 28, 26, 24] as const;
+const EVENT_TITLE_SIZES = [22, 20] as const;
+const COUNT_NAME_SIZES = [26, 24, 22, 20] as const;
+const GIRL_SIZES = [24, 22, 20] as const;
+
 /**
- * Steps a line's type down until it fits on one line, then lets it take two
- * lines at the smallest step (the approved mockups' fitTitle), never one line
- * cut short; an ellipsis only past `lines`. Measured after layout and again
- * once the fonts are in.
+ * Steps a fitted element's font-size down until its text fits on one line,
+ * then allows up to `lines` lines at the smallest step (never cuts in the middle).
  */
 function useFit(ref: RefObject<HTMLElement | null>, sizes: readonly number[], key: string, lines = 2) {
   useLayoutEffect(() => {
@@ -87,7 +79,6 @@ function useFit(ref: RefObject<HTMLElement | null>, sizes: readonly number[], ke
         element.style.fontSize = `${size}px`;
         if (element.scrollWidth <= element.clientWidth) return;
       }
-      // On two lines (or more, where a place allows), stepping on down to the wall's 20 px floor before anything is cut.
       element.setAttribute('data-lines', String(lines));
       const floor = sizes[sizes.length - 1]!;
       const wrapSizes = lines > 1 ? [floor, ...[22, 20].filter((size) => size < floor)] : [floor, ...[22].filter((size) => size < floor)];
@@ -96,7 +87,6 @@ function useFit(ref: RefObject<HTMLElement | null>, sizes: readonly number[], ke
         const line = Number.parseFloat(getComputedStyle(element).lineHeight) || size * 1.2;
         if (element.scrollHeight <= line * lines + 2 && element.scrollWidth <= element.clientWidth) return;
       }
-      // Past the floor and still too long: the whole lines it has, then an ellipsis (a backstop no made-up day reaches).
       element.style.setProperty('-webkit-line-clamp', String(lines));
       element.setAttribute('data-cut', 'true');
     };
@@ -113,17 +103,7 @@ function Fitted({ as: Tag = 'span', className, sizes, text, lines = 2 }: { as?: 
   return <Tag ref={ref as never} className={className} data-front-fit="">{text}</Tag>;
 }
 
-const TITLE_SIZES = [32, 30, 28, 26, 24] as const;
-const H2_SIZES = [37, 35, 33, 31, 29, 27] as const;
-const WHO_SIZES = [30, 28, 26, 24] as const;
-const STOP_SIZES = [34, 32, 30, 28, 26] as const;
-const COUNT_NAME_SIZES = [28, 26, 24, 22] as const;
-const GIRL_SIZES = [32, 30, 28, 26, 24, 22] as const;
-
-/**
- * The day ahead keeps whole events only: when two-line titles leave the column too little room, the last events
- * go (the headline still counts every one), measured after the titles are fitted, never one cut through.
- */
+/** The day ahead keeps whole event cards only: when titles run long, the last cards go. */
 function useWholeRows(ref: RefObject<HTMLElement | null>, key: string) {
   useLayoutEffect(() => {
     const column = ref.current;
@@ -143,14 +123,14 @@ function useWholeRows(ref: RefObject<HTMLElement | null>, key: string) {
   }, [ref, key]);
 }
 
-/** The girls' names share one size, the smallest any of them needed, so the chore report reads as one row. */
+/** Shares the smallest name size across all rings so they read as one row. */
 function useOneSize(ref: RefObject<HTMLElement | null>, key: string) {
   useLayoutEffect(() => {
     const row = ref.current;
     if (!row) return;
     const even = () => {
       const names = [...row.querySelectorAll<HTMLElement>('.wall-front-gname')];
-      const size = Math.min(...names.map((name) => Number.parseFloat(name.style.fontSize) || 32));
+      const size = Math.min(...names.map((name) => Number.parseFloat(name.style.fontSize) || 24));
       if (Number.isFinite(size)) for (const name of names) name.style.fontSize = `${size}px`;
     };
     even();
@@ -160,7 +140,7 @@ function useOneSize(ref: RefObject<HTMLElement | null>, key: string) {
   }, [ref, key]);
 }
 
-/** A held story: the wall will not print it stale, and says so. */
+/** A held story: the wall will not print it stale. */
 function Held({ head, lines, when }: { head: string; lines: string[]; when: string | null }) {
   return (
     <div className="wall-front-heldbox" data-front-held="">
@@ -185,8 +165,8 @@ function Countdown({ countdown }: { countdown: CalendarCountdown }) {
 }
 
 /**
- * STOP PRESS (ISC-108): the soonest running timer takes the headline's place, its words and its clock straight
- * from the timers' view (nothing counted here), and how many more run; with none, the lead's headline.
+ * STOP PRESS: the soonest running timer replaces the date block; with none, the date is shown.
+ * Renders inside the header where the date normally sits.
  */
 function StopOrHeadline({ running, headline, kit }: { running: readonly TimerFront[]; headline: ReactNode; kit?: KitLists }) {
   const timer = running[0];
@@ -195,7 +175,7 @@ function StopOrHeadline({ running, headline, kit }: { running: readonly TimerFro
     <div className="wall-front-stop" data-front-timer={timer.id}>
       <span className="wall-front-sp">STOP PRESS</span>
       <KitPicture place="mark" name="timer" on="ground" size={44} kit={kit} />
-      <Fitted className="wall-front-what" sizes={STOP_SIZES} text={timer.label} lines={1} />
+      <Fitted className="wall-front-what" sizes={[34, 32, 30, 28, 26]} text={timer.label} lines={1} />
       <span className="wall-front-bar" aria-hidden="true"><i style={{ '--p': timer.share } as CSSProperties} /></span>
       <span className="wall-front-left">{timer.clock}<small>left</small></span>
       {running.length > 1 ? <span className="wall-front-more">{`+${running.length - 1} more`}</span> : null}
@@ -203,7 +183,6 @@ function StopOrHeadline({ running, headline, kit }: { running: readonly TimerFro
   );
 }
 
-/** The leaf that reads the timers live, so the rest of the page is not drawn again every second a timer runs. */
 function LiveStopOrHeadline({ headline, kit }: { headline: ReactNode; kit?: KitLists }) {
   return <StopOrHeadline running={useFrontTimersRunning()} headline={headline} kit={kit} />;
 }
@@ -213,187 +192,268 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const people = useWallPeople();
   const day = houseDay(now);
   const clock = frontClock(now);
-  const edition = frontEdition(now);
 
-  // The head's ears: the weather, held while the wall has lost the house; the clock and the edition.
   const sky = lost ? null : currentWeather(blocks?.calendar?.weather, now);
   const today = lost ? null : forecastFor(blocks?.calendar?.weather, day, now);
   const weatherHeld = sky === null;
 
-  // The day ahead, held unless the calendar is today's and in step.
   const calendar = blocks?.calendar;
   const calendarHeld = lost !== null || !calendarHeard(calendar, now);
   const ahead = calendarHeld ? { rows: [], more: 0 } : dayAhead(calendar, now);
   const lastHeard = heardAt(calendar);
 
   const held = (weatherHeld && lost !== null ? 1 : 0) + (calendarHeld ? 1 : 0);
-  const dish = dinnerOn(blocks?.grocery?.dinner, day);
+
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
-  const strokes = readNote(blocks?.owlery?.note)?.strokes ?? [];
   const board = blocks?.tasks;
   const rings = board ? taskRings(board) : [];
-  const headline = (
-    <div className="wall-front-hl">
-      <span className="wall-front-headline">{lead ? leadHeadline(lead.shown.slide.year, now) : 'No Live Photos Today'}</span>
-      {lead ? <span className="wall-front-byline">from the family album</span> : null}
-    </div>
-  );
+
+  const caption = lead ? leadCaption(lead.shown.slide, now) : null;
+  const faces = lead ? captionPeople(lead.shown.slide, people) : [];
+
+  const houseName = panel?.branding?.houseName ?? 'The Burrow';
+  const dailyTitle = panel?.branding?.dailyTitle ?? 'The Daily Burrow';
+
   const aheadRef = useRef<HTMLDivElement>(null);
   const girlsRef = useRef<HTMLDivElement>(null);
   useOneSize(girlsRef, rings.map((ring) => ring.name).join('|'));
   useWholeRows(aheadRef, ahead.rows.map((row) => `${row.id}:${row.title}`).join('|'));
 
-  const caption = lead ? leadCaption(lead.shown.slide, now) : null;
-  const faces = lead ? captionPeople(lead.shown.slide, people) : [];
+  const heldWords = held > 0
+    ? `${countWords(held)[0]!.toUpperCase()}${countWords(held).slice(1)} ${held === 1 ? 'story' : 'stories'} held · see within`
+    : null;
+
+  const dateBlock = (
+    <div className="wf-hdr-date">
+      <div className="wf-hdr-dateline">{frontDate(now)}</div>
+      {heldWords
+        ? <div className="wf-hdr-datekw wf-hdr-held" data-front-held="">{heldWords}</div>
+        : <div className="wf-hdr-datekw">{frontIssue(now)}</div>}
+    </div>
+  );
 
   return (
     <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label="The Daily Burrow">
-      <div className="wall-front-paper">
-        <div className="wall-front-head">
-          {weatherHeld ? (
-            <div className="wall-front-ear wall-front-ear-held" data-front-ear="weather" data-front-held="">
-              <div className="wall-front-k">Weather</div>
-              <div className="wall-front-big">Not printed</div>
-              <div className="wall-front-s">{lost ? 'The house has not answered' : 'No reading from the house'}</div>
+      <div className="wf-layout">
+
+        {/* ── Header ── */}
+        <header className="wf-header">
+          <div className="wf-hdr-icon" aria-hidden="true">
+            <KitPicture place="root" name="icon" on="ground" size={36} kit={kit} />
+          </div>
+          <div className="wf-hdr-brand">
+            <div className="wf-hdr-name">{houseName}</div>
+            <div className="wf-hdr-sub">{dailyTitle}</div>
+          </div>
+          <div className="wf-hdr-sep" aria-hidden="true" />
+          {sky ? (
+            <div className="wf-hdr-weather">
+              <KitPicture place="wx" name={sky.mark} on="card" size={32} kit={kit} />
+              <div className="wf-hdr-weather-info">
+                <div className="wf-hdr-weather-main">
+                  {[sky.temperature, sky.kind === 'old' ? `${sky.word}, ${sky.age}` : sky.word].filter(Boolean).join(' · ')}
+                </div>
+                {today?.high || today?.low ? (
+                  <div className="wf-hdr-weather-sub">
+                    {[today.high ? `High ${today.high}` : null, today.low ? `Low ${today.low}` : null].filter(Boolean).join(' · ')}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : (
-            <div className="wall-front-ear" data-front-ear="weather">
-              <div className="wall-front-k">Weather</div>
-              <div className="wall-front-wxrow">
-                <KitPicture place="wx" name={sky.mark} on="card" size={54} kit={kit} />
-                {sky.temperature ? <b>{sky.temperature}</b> : null}
+            <div className="wf-hdr-weather wf-hdr-weather-held" data-front-held="">
+              <div className="wf-hdr-weather-info">
+                <div className="wf-hdr-weather-not-printed">Not printed</div>
+                <div className="wf-hdr-weather-reason">{lost ? 'The house has not answered' : 'No reading from the house'}</div>
               </div>
-              <div className="wall-front-s">{sky.kind === 'old' ? `${sky.word}, ${sky.age}` : sky.word}</div>
-              {today?.high || today?.low ? <div className="wall-front-s">{[today.high ? `High ${today.high}` : null, today.low ? `Low ${today.low}` : null].filter(Boolean).join(' · ')}</div> : null}
             </div>
           )}
-          <Masthead kit={kit} />
-          <div className="wall-front-ear" data-front-ear="clock">
-            <div className="wall-front-k">{edition}</div>
-            <div className="wall-front-tm">{clock.time}</div>
-            <div className="wall-front-s wall-front-half">{clock.half}</div>
+          <div className="wf-hdr-spacer" />
+          {dateBlock}
+          <div className="wf-hdr-balancer" aria-hidden="true" />
+        </header>
+
+        {/* ── Main grid ── */}
+        <main className="wf-main">
+
+          {/* Watch — col 1, rows 1–2 */}
+          <div className="wf-card wf-watch">
+            <div className="wf-watch-top">
+              <span className="wf-kicker-gold">The Watch</span>
+              <span className="wf-watch-coming">Coming Soon · Where is everyone?</span>
+            </div>
+            <div className="wf-watch-clock">
+              <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg" aria-label="The Watch — coming soon" role="img">
+                <defs>
+                  <radialGradient id="wf-dialFace" cx="50%" cy="45%" r="55%">
+                    <stop offset="0%" stopColor="#f7ebd2" />
+                    <stop offset="68%" stopColor="#e5cfa4" />
+                    <stop offset="100%" stopColor="#c4a66e" />
+                  </radialGradient>
+                  <linearGradient id="wf-brassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#f6d893" />
+                    <stop offset="45%" stopColor="#b98a3e" />
+                    <stop offset="100%" stopColor="#6e4b19" />
+                  </linearGradient>
+                </defs>
+                <circle cx="250" cy="250" r="242" fill="#181411" stroke="url(#wf-brassRim)" strokeWidth="5" />
+                <circle cx="250" cy="250" r="231" fill="url(#wf-dialFace)" stroke="#7c5823" strokeWidth="2.5" />
+                <circle cx="250" cy="250" r="174" fill="none" stroke="#8a652d" strokeWidth="1.5" strokeDasharray="4 3" opacity=".7" />
+                <circle cx="250" cy="250" r="164" fill="none" stroke="#5c4018" strokeWidth="2" />
+                <circle cx="250" cy="250" r="95" fill="none" stroke="#8a652d" strokeWidth="1" opacity=".4" />
+                <g aria-hidden="true">
+                  {CLOCK_TICKS.map((t) => <line key={t.key} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.stroke} strokeWidth={t.strokeWidth} />)}
+                  {CLOCK_NUMERALS.map((n) => <text key={n.key} x={n.x} y={n.y} textAnchor="middle" dominantBaseline="middle" fontFamily="Georgia,serif" fontSize="15" fontWeight="700" fill="#5c4018">{n.key}</text>)}
+                </g>
+                <text x="250" y="62" textAnchor="middle" dominantBaseline="middle" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Home</text>
+                <text x="358" y="93" textAnchor="middle" dominantBaseline="middle" transform="rotate(30,358,93)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">School</text>
+                <text x="427" y="193" textAnchor="middle" dominantBaseline="middle" transform="rotate(60,427,193)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Work</text>
+                <text x="440" y="310" textAnchor="middle" dominantBaseline="middle" transform="rotate(90,440,310)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Garden</text>
+                <text x="393" y="413" textAnchor="middle" dominantBaseline="middle" transform="rotate(120,393,413)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Sports</text>
+                <text x="300" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(150,300,468)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Away</text>
+                <text x="197" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(210,197,468)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Holiday</text>
+                <text x="107" y="413" textAnchor="middle" dominantBaseline="middle" transform="rotate(240,107,413)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Bed</text>
+                <text x="60" y="307" textAnchor="middle" dominantBaseline="middle" transform="rotate(270,60,307)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Friends</text>
+                <text x="73" y="193" textAnchor="middle" dominantBaseline="middle" transform="rotate(300,73,193)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Dentist</text>
+                <text x="142" y="93" textAnchor="middle" dominantBaseline="middle" transform="rotate(330,142,93)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Shop</text>
+                <text x="200" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(180,200,468)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Notfall</text>
+                <circle cx="250" cy="250" r="82" fill="url(#wf-dialFace)" stroke="#8a652d" strokeWidth="1.5" />
+                <text x="250" y="244" textAnchor="middle" fontFamily="Georgia,serif" fontSize="13" fontWeight="700" letterSpacing=".1em" fill="#5c4018">COMING</text>
+                <text x="250" y="262" textAnchor="middle" fontFamily="Georgia,serif" fontSize="13" fontWeight="700" letterSpacing=".1em" fill="#5c4018">SOON</text>
+                <circle cx="250" cy="250" r="13" fill="url(#wf-brassRim)" stroke="#291c0b" strokeWidth="2" />
+                <circle cx="250" cy="250" r="5" fill="#291c0b" />
+              </svg>
+            </div>
+            <div className="wf-watch-legend" aria-hidden="true">
+              {people.slice(0, 8).map((person) => (
+                <div key={person.id} className="wf-watch-pill">
+                  <div className="wf-watch-dot" />
+                  <div>
+                    <div className="wf-watch-pill-name">{person.name}</div>
+                    <div className="wf-watch-pill-loc">Home</div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div className="wall-front-dline">
-          <span className="wall-front-dl">{frontIssue(now)}</span>
-          <b className="wall-front-dc">{frontDate(now)}</b>
-          <span className="wall-front-dr" data-front-held={held ? '' : undefined}>
-            {held ? `${countWords(held)[0]!.toUpperCase()}${countWords(held).slice(1)} ${held === 1 ? 'story' : 'stories'} held · see within` : `${edition} edition`}
-          </span>
-        </div>
-
-        <div className="wall-front-body">
-          <div className="wall-front-story">
-            {timers ? <StopOrHeadline running={timers} headline={headline} kit={kit} /> : <LiveStopOrHeadline headline={headline} kit={kit} />}
-
-            {lead ? (
-              <LeadPhoto shown={lead.shown} coming={lead.coming} held={motionHeld} onOpen={onOpen} onClipFailed={onClipFailed} />
+          {/* Countdown — col 1, row 3 */}
+          <div className="wf-card wf-countdown">
+            {countdown ? (
+              <>
+                <span className="wall-front-kick">Counting down</span>
+                <Countdown countdown={countdown} />
+              </>
             ) : (
-              <div className="wall-front-nophoto" data-front-nophoto="">
-                <p>No Live Photos from this day in earlier years</p>
-              </div>
+              <span className="wf-countdown-none">No countdowns upcoming</span>
             )}
-
-            {caption ? (
-              <div className="wall-front-cap" key={lead!.shown.slide.src}>
-                {faces.length ? (
-                  <span className="wall-front-faces">{faces.slice(0, 3).map((person) => <PersonMark key={person.id} shape="event" id={person.id} size="event" />)}</span>
-                ) : null}
-                <span className="wall-front-t">
-                  {caption.who ? <Fitted className="wall-front-who" sizes={WHO_SIZES} text={caption.who} /> : null}
-                  <span className="wall-front-capwhen">{caption.when}</span>
-                </span>
-              </div>
-            ) : null}
           </div>
 
-          <div className="wall-front-news">
-            <div className="wall-front-col" data-front-col="ahead" ref={aheadRef}>
-              <div className="wall-front-item" data-front-item="ahead">
-                <div className="wall-front-kick">The day ahead</div>
-                {calendarHeld ? (
-                  <Held
-                    head="The Calendar Has Not Called In"
-                    lines={[
-                      lost ? 'The wall has lost the house, so the day’s events are not printed.' : `The family calendar has not reached the Burrow${lastHeard ? ` since ${lastHeard}` : ' today'}.`,
-                      'Nothing older is printed in their place.',
-                    ]}
-                    when={lost ?? (lastHeard ? `Last heard from at ${lastHeard}` : null)}
-                  />
+          {/* Memory row — col 2, row 1 */}
+          <div className="wf-memory">
+            {/* Photo half (3fr) */}
+            <div className="wf-photo">
+              {lead ? (
+                <LeadPhoto shown={lead.shown} coming={lead.coming} held={motionHeld} onOpen={onOpen} onClipFailed={onClipFailed} />
+              ) : (
+                <div className="wall-front-nophoto" data-front-nophoto="">
+                  <p>No Live Photos from this day in earlier years</p>
+                </div>
+              )}
+            </div>
+            {/* Info half (2fr) */}
+            <div className="wf-card wf-meminfo">
+              <div className="wf-mem-top">
+                <span className="wf-kicker">From the album</span>
+                {timers != null ? (
+                  <StopOrHeadline running={timers} headline={<Fitted as="div" className="wf-mem-headline" sizes={HEADLINE_SIZES} text={lead ? leadHeadline(lead.shown.slide.year, now) : 'No Live Photos Today'} />} kit={kit} />
                 ) : (
-                  <>
-                    <Fitted as="div" className="wall-front-h2" sizes={H2_SIZES} text={aheadHeadline(ahead.rows.length + ahead.more)} />
-                    {ahead.rows.length ? (
-                      <div className="wall-front-evs">
-                        {ahead.rows.map((row) => (
-                          <div key={row.id} className="wall-front-e" data-front-event={row.kind}>
-                            <div className="wall-front-etop">
-                              <time>{row.time}{row.kind === 'next' ? <span className="wall-front-soon">{row.flag === 'Happening now' ? 'now' : 'next'}</span> : null}</time>
-                              <EventPeople title={row.title} past={false} work={workOf(calendar, row.id)} />
-                            </div>
-                            <Fitted className="wall-front-et" sizes={TITLE_SIZES} text={row.title} />
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </>
+                  <LiveStopOrHeadline headline={<Fitted as="div" className="wf-mem-headline" sizes={HEADLINE_SIZES} text={lead ? leadHeadline(lead.shown.slide.year, now) : 'No Live Photos Today'} />} kit={kit} />
                 )}
               </div>
+              <div className="wf-mem-pull">
+                {caption?.when ?? 'No memories from this day in earlier years'}
+              </div>
+              <div className="wf-mem-bottom">
+                {faces.length ? (
+                  <div className="wf-mem-faces">
+                    {faces.slice(0, 3).map((person) => <PersonMark key={person.id} shape="event" id={person.id} size="avatar" />)}
+                  </div>
+                ) : null}
+                <div className="wf-mem-byline">
+                  {caption?.who ? <div className="wf-mem-names">{caption.who}</div> : null}
+                  {lead ? <div className="wf-mem-when">{agoWords(lead.shown.slide.year, now)}</div> : null}
+                </div>
+                {lead ? <span className="wf-mem-archive" aria-hidden="true">View album →</span> : null}
+              </div>
             </div>
+          </div>
 
-            <div className="wall-front-col" data-front-col="side">
-              {dish ? (
-                <div className="wall-front-item" data-front-item="dinner">
-                  <div className="wall-front-kick"><KitPicture place="mark" name="dinner" on="card" size={34} kit={kit} />Tonight’s supper</div>
-                  <Fitted as="div" className="wall-front-h2" sizes={H2_SIZES} text={dish} />
-                </div>
-              ) : null}
-              {countdown ? (
-                <div className="wall-front-item" data-front-item="countdown">
-                  <div className="wall-front-kick"><KitPicture place="mark" name="countdown" on="card" size={34} kit={kit} />Counting down</div>
-                  <Countdown countdown={countdown} />
-                </div>
-              ) : null}
-              {strokes.length ? (
-                <div className="wall-front-item" data-front-item="note">
-                  <div className="wall-front-kick"><KitPicture place="mark" name="note" on="card" size={34} kit={kit} />Notice</div>
-                  <div className="wall-front-notice" role="img" aria-label="The family’s note"><i className="wall-front-pin" /><NoteSheet strokes={strokes} className="wall-front-ink" /></div>
-                </div>
-              ) : null}
-              {!dish && !countdown && !strokes.length ? (
-                <div className="wall-front-item" data-front-item="quiet">
-                  <div className="wall-front-kick">At home</div>
-                  <div className="wall-front-sub">No supper, countdown or note on the board yet</div>
-                </div>
+          {/* Day ahead — col 2, row 2 */}
+          <div className="wf-card wf-dayahead">
+            <div className="wf-dayahead-hdr">
+              <span className="wf-kicker">The Day Ahead</span>
+              {!calendarHeld ? (
+                <Fitted as="div" className="wf-dayahead-title" sizes={[26, 24, 22, 20]} text={aheadHeadline(ahead.rows.length + ahead.more)} />
               ) : null}
             </div>
+            {calendarHeld ? (
+              <Held
+                head="The Calendar Has Not Called In"
+                lines={[lost ? "The wall has lost the house, so the day’s events are not printed." : `The family calendar has not reached the Burrow${lastHeard ? ` since ${lastHeard}` : ' today'}.`]}
+                when={lost ?? (lastHeard ? `Last heard from at ${lastHeard}` : null)}
+              />
+            ) : (
+              <div className="wf-events" ref={aheadRef}>
+                {ahead.rows.length ? ahead.rows.map((row) => (
+                  <div key={row.id} className={`wf-event${row.kind === 'next' ? ' wf-event-next' : ''}`} data-front-event={row.kind}>
+                    <div className="wf-ev-top">
+                      <time className="wf-ev-time">
+                        {row.time}
+                        {row.kind === 'next' ? <span className="wall-front-soon">{row.flag === 'Happening now' ? 'now' : 'next'}</span> : null}
+                      </time>
+                      <EventPeople title={row.title} past={false} work={workOf(calendar, row.id)} />
+                    </div>
+                    <Fitted className="wf-ev-title" sizes={EVENT_TITLE_SIZES} text={row.title} />
+                  </div>
+                )) : (
+                  <div className="wf-events-empty">
+                    <Fitted as="div" className="wf-dayahead-title" sizes={[26, 24, 22, 20]} text={aheadHeadline(0)} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
-            <div className="wall-front-chores" data-front-item="chores">
-              <div className="wall-front-kick">The chore report {board ? <em>{`${tasksPartLine(board)}, as of ${clock.time} ${clock.half}`}</em> : null}</div>
-              {rings.length ? (
-                <div className="wall-front-girls" data-count={rings.length} ref={girlsRef}>
+          {/* Chore tracker — col 2, row 3 */}
+          <div className="wf-card wf-chore">
+            {rings.length ? (
+              <>
+                <div className="wf-chore-hdr">
+                  <span className="wall-front-kick">Chores</span>
+                  {board ? <span className="wf-chore-sub">{`${tasksPartLine(board)} · ${clock.time} ${clock.half}`}</span> : null}
+                </div>
+                <div className="wall-front-girls wf-chore-rings" data-count={rings.length} ref={girlsRef}>
                   {rings.map((ring) => (
                     <div key={ring.id} className="wall-front-girl" data-done={ring.finished ? 'true' : 'false'}>
                       <span className="wall-ring" style={{ '--p': ring.finished ? 100 : ring.pct } as CSSProperties}>
                         <PersonMark shape="ring" id={ring.id} initial={ring.initial} />
                         {ring.finished ? <s className="wall-front-tick" aria-hidden="true" /> : null}
                       </span>
-                      <Fitted as="b" className="wall-front-gname" sizes={GIRL_SIZES} text={ring.name} lines={1} />
-                      <span className="wall-front-gcount">{ring.words}</span>
+                      <div className="wf-ch-info">
+                        <Fitted as="b" className="wall-front-gname" sizes={GIRL_SIZES} text={ring.name} lines={1} />
+                        <span className="wall-front-gcount">{ring.words}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
-              ) : <div className="wall-front-sub">{board ? 'No task lists today' : 'No task lists are on the wall today'}</div>}
-            </div>
+              </>
+            ) : (
+              <span className="wf-chore-empty">{board ? 'No task lists today' : 'No task lists are on the wall today'}</span>
+            )}
           </div>
-        </div>
 
-        <div className="wall-front-foot">
-          <span>{lead ? 'Touch the photograph to open the album at this picture' : 'The family album has no Live Photos for today'}</span>
-          <span className="wall-front-mid">The Daily Burrow · Page one</span>
-          <span>Touch anywhere else for the board</span>
-        </div>
+        </main>
       </div>
     </div>
   );
