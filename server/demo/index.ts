@@ -542,6 +542,12 @@ class InMemoryDemoHomeAssistant {
   reset(): void {
     this.states.clear();
     this.queues.clear();
+    this.states.set('weather.forecast_home', {
+      entity_id: 'weather.forecast_home',
+      state: 'partlycloudy',
+      attributes: { temperature: 72, temperature_unit: '°F' },
+      last_updated: new Date().toISOString(),
+    });
     for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
       this.queues.set(room, { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 34, generation: 1 });
       if (!this.states.has(room)) {
