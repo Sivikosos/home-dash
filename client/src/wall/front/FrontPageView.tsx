@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CalendarCountdown } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
-import { houseDay } from '../home/header.ts';
+import { HOUSE_TZ, houseDay } from '../home/header.ts';
 import { taskRings, tasksPartLine } from '../home/tasks.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { PersonMark } from '../people/PersonMark.tsx';
@@ -56,6 +56,15 @@ const CLOCK_NUMERALS = Array.from({ length: 12 }, (_, i) => {
   const rad = n * 30 * Math.PI / 180;
   return { key: n, x: 250 + 139 * Math.sin(rad), y: 250 - 139 * Math.cos(rad) };
 });
+
+const COUNT_DATE_FMT = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, month: 'long', day: 'numeric', year: 'numeric' });
+
+/** Format a YYYY-MM-DD countdown date without timezone ambiguity (the date is already house-local). */
+function countdownDateLabel(date: string): string {
+  const [y, m, d] = date.split('-');
+  if (!y || !m || !d) return date;
+  return COUNT_DATE_FMT.format(new Date(`${y}-${m}-${d}T12:00:00`));
+}
 
 // ---- font-size step lists for Fitted ----
 const HEADLINE_SIZES = [32, 30, 28, 26, 24] as const;
@@ -153,12 +162,16 @@ function Held({ head, lines, when }: { head: string; lines: string[]; when: stri
 
 function Countdown({ countdown }: { countdown: CalendarCountdown }) {
   const days = countdown.days_left;
+  const pct = Math.max(0, Math.min(100, Math.round((60 - days) / 60 * 100)));
+  const targetDate = countdownDateLabel(countdown.date);
   return (
     <div className="wall-front-count" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
       {days >= 1 ? <b aria-hidden="true">{days}</b> : <b className="wall-front-count-today" aria-hidden="true">{countdown.words}</b>}
       <span aria-hidden="true">
-        {days >= 1 ? <>{days === 1 ? 'day' : 'days'} until</> : null}
+        {days >= 1 ? <span className="wall-front-count-until">{days === 1 ? 'day' : 'days'} until</span> : null}
         <Fitted as="b" className="wall-front-count-name" sizes={COUNT_NAME_SIZES} text={countdown.label} />
+        <span className="wall-front-count-date">{targetDate}</span>
+        <span className="wall-front-count-bar"><i style={{ '--p': pct } as CSSProperties} /></span>
       </span>
     </div>
   );
@@ -226,7 +239,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
       <div className="wf-hdr-dateline">{frontDate(now)}</div>
       {heldWords
         ? <div className="wf-hdr-datekw wf-hdr-held" data-front-held="">{heldWords}</div>
-        : <div className="wf-hdr-datekw">{frontEdition(now)} Edition</div>}
+        : <div className="wf-hdr-datekw">{frontEdition(now)}</div>}
     </div>
   );
 
@@ -241,7 +254,6 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
           </div>
           <div className="wf-hdr-brand">
             <div className="wf-hdr-name">{houseName}</div>
-            <div className="wf-hdr-sub">{dailyTitle}</div>
           </div>
           <div className="wf-hdr-sep" aria-hidden="true" />
           {sky ? (

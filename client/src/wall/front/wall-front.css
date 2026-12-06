@@ -268,13 +268,23 @@
 .wall-front-count { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .wall-front-count > b { font-size: 72px; line-height: .9; font-weight: 700; font-variant-numeric: lining-nums; flex: none; }
 .wall-front-count > b.wall-front-count-today { font-size: 48px; }
-.wall-front-count > span { font-size: 22px; line-height: 1.12; min-width: 0; flex: 1; }
-.wall-front-count-name { display: block; font-weight: 700; white-space: nowrap; overflow: clip visible; line-height: 1.2; }
+.wall-front-count > span { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.wall-front-count-until { font-size: 20px; color: var(--ink-2); line-height: 1.2; }
+.wall-front-count-name { display: block; font-size: 26px; font-weight: 700; white-space: nowrap; overflow: clip visible; line-height: 1.2; }
+.wall-front-count-date { font-size: 20px; color: var(--ink-2); line-height: 1.2; }
+.wall-front-count-bar { width: 100%; max-width: 300px; height: 10px; border-radius: 6px; overflow: clip; position: relative; background: var(--surface-3); margin-top: 4px; }
+.wall-front-count-bar i { --p: 0; position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(calc(var(--p) / 100)); }
 
 /* ======================================================
    CHORE rings — base styles kept for wall-front-girl/girls
 ====================================================== */
 .wall-front-girls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* Match column count to ring count so tiles fill the row without orphaned columns */
+.wf-chore-rings[data-count="1"] { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.wf-chore-rings[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wf-chore-rings[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wf-chore-rings[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wf-chore-rings[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .wall-front-girl  { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .wall-front .wall-front-girl .wall-ring { width: 82px; height: 82px; margin: 0 0 4px; position: relative; }
 .wall-front .wall-front-girl .wall-ring::before { inset: 9px; }
