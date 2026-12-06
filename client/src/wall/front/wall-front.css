@@ -203,18 +203,20 @@
 .wf-chore-sub   { font-size: 20px; color: var(--ink-2); }
 .wf-chore-empty { font-size: 20px; color: var(--ink-2); font-style: italic; }
 .wf-chore-rings {
-  display: flex !important; flex: 1; gap: 10px; align-items: stretch;
+  /* flex: 1 sizes this within the outer .wf-chore flex row; display:grid comes from .wall-front-girls */
+  flex: 1; gap: 10px;
   margin-top: 0 !important; padding-left: 20px; overflow: hidden;
 }
 /* Person tiles in the chore row */
 .wf-chore .wall-front-girl {
   display: flex !important; flex-direction: row; align-items: center;
-  gap: 10px; flex: 1; min-width: 0;
+  gap: 10px; min-width: 0;
   background: var(--surface-2); border-radius: 6px; padding: 8px 12px;
 }
-.wf-chore .wall-front-girl .wall-ring { width: 44px; height: 44px; margin: 0; flex-shrink: 0; }
-.wf-chore .wall-front-girl .wall-ring::before { inset: 5px; }
-.wf-chore .wall-front-girl .wall-ring i { font-size: 20px; }
+/* !important beats the later .wall-front .wall-front-girl .wall-ring rule at equal specificity */
+.wf-chore .wall-front-girl .wall-ring { width: 44px !important; height: 44px !important; margin: 0 !important; flex-shrink: 0; }
+.wf-chore .wall-front-girl .wall-ring::before { inset: 5px !important; }
+.wf-chore .wall-front-girl .wall-ring i { font-size: 20px !important; }
 .wf-ch-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .wf-chore .wall-front-gname  { font-size: 20px; display: block; white-space: nowrap; overflow: hidden; }
 .wf-chore .wall-front-gcount { font-size: 20px; }
