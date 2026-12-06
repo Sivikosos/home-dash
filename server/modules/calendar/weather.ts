@@ -35,6 +35,7 @@ import {
 } from '../../ha.ts';
 import { demoWeatherForecastDays, isMapDemo } from '../../demo/index.ts';
 import { houseTimeZone } from '../calendar/time.ts';
+import { panelWeatherOpenMeteo } from './open-meteo.ts';
 
 export const READY: boolean = true;
 
@@ -190,10 +191,12 @@ export function weatherFrom(client: HomeAssistantClient | undefined, entity: str
  * The wall panel's `weather`; undefined adds no key. Each read asks the
  * forecast again when it is due, without waiting for it: this read answers
  * with what is held, and the next one carries the new days.
+ * When no HA weather entity is configured, falls back to Open-Meteo
+ * (BURROW_WEATHER_CITY).
  */
 export function panelWeather(_db: DB, client: HomeAssistantClient | undefined, at: Date): WeatherView | undefined {
   const entity = weatherEntity();
-  if (!client || !entity) return undefined;
+  if (!client || !entity) return panelWeatherOpenMeteo(at);
   if (isMapDemo() && !process.env.BURROW_WEATHER_ENTITY?.trim()) {
     const entry = heldFor(client, entity);
     entry.days = demoWeatherForecastDays(at.getTime());
