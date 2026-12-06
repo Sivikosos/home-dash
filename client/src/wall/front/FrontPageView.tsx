@@ -69,7 +69,7 @@ function countdownDateLabel(date: string): string {
 // ---- font-size step lists for Fitted ----
 const HEADLINE_SIZES = [32, 30, 28, 26, 24] as const;
 const EVENT_TITLE_SIZES = [22, 20] as const;
-const COUNT_NAME_SIZES = [26, 24, 22, 20] as const;
+const COUNT_NAME_SIZES = [32, 30, 28, 26] as const;
 const GIRL_SIZES = [24, 22, 20] as const;
 
 /**
@@ -160,20 +160,6 @@ function Held({ head, lines, when }: { head: string; lines: string[]; when: stri
   );
 }
 
-function Countdown({ countdown }: { countdown: CalendarCountdown }) {
-  const days = countdown.days_left;
-  const pct = Math.max(0, Math.min(100, Math.round((60 - days) / 60 * 100)));
-  return (
-    <div className="wall-front-count" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
-      {days >= 1 ? <b aria-hidden="true">{days}</b> : <b className="wall-front-count-today" aria-hidden="true">{countdown.words}</b>}
-      <span aria-hidden="true">
-        {days >= 1 ? <span className="wall-front-count-until">{days === 1 ? 'day' : 'days'} until</span> : null}
-        <Fitted as="b" className="wall-front-count-name" sizes={COUNT_NAME_SIZES} text={countdown.label} />
-        <span className="wall-front-count-bar"><i style={{ '--p': pct } as CSSProperties} /></span>
-      </span>
-    </div>
-  );
-}
 
 /**
  * STOP PRESS: the soonest running timer replaces the date block; with none, the date is shown.
@@ -346,7 +332,20 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <span className="wall-front-kick">Counting down</span>
                   <span className="wf-countdown-date">{countdownDateLabel(countdown.date)}</span>
                 </div>
-                <Countdown countdown={countdown} />
+                <div className="wf-countdown-main" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
+                  <Fitted as="b" className="wf-countdown-name" sizes={COUNT_NAME_SIZES} text={countdown.label} lines={1} />
+                  {countdown.days_left >= 1 ? (
+                    <div className="wf-countdown-row">
+                      <b className="wf-countdown-num">{countdown.days_left}</b>
+                      <span className="wf-countdown-until">{countdown.days_left === 1 ? 'day' : 'days'} until</span>
+                    </div>
+                  ) : (
+                    <span className="wf-countdown-num wf-countdown-today">{countdown.words}</span>
+                  )}
+                </div>
+                <span className="wf-countdown-bar" aria-hidden="true">
+                  <i style={{ '--p': Math.max(0, Math.min(100, Math.round((60 - countdown.days_left) / 60 * 100))) } as CSSProperties} />
+                </span>
               </>
             ) : (
               <span className="wf-countdown-none">No countdowns upcoming</span>

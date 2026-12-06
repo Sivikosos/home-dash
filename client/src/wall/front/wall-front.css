@@ -119,18 +119,29 @@
 ====================================================== */
 .wf-countdown {
   grid-column: 1; grid-row: 3;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: 14px 24px; gap: 6px;
+  display: flex; flex-direction: column;
+  padding: 14px 24px 20px; position: relative;
 }
 .wf-countdown-top {
   display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-shrink: 0;
 }
 .wf-countdown-top .wall-front-kick { font-size: 20px; }
 .wf-countdown-date { font-size: 20px; color: var(--ink-2); flex-shrink: 0; }
-.wf-countdown .wall-front-count { flex: none; min-width: 0; gap: 12px; margin-top: 0; }
-.wf-countdown .wall-front-count > b { font-size: 56px; }
-.wf-countdown .wall-front-count > b.wall-front-count-today { font-size: 36px; }
-.wf-countdown-none { font-size: 20px; color: var(--ink-2); font-style: italic; }
+.wf-countdown-main {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px;
+}
+.wf-countdown-name { font-size: 32px; font-weight: 700; color: var(--ink); line-height: 1.1; white-space: nowrap; overflow: clip visible; }
+.wf-countdown-row { display: flex; align-items: baseline; gap: 10px; }
+.wf-countdown-num { font-size: 48px; font-weight: 700; line-height: 1; font-variant-numeric: lining-nums; color: var(--ink); }
+.wf-countdown-until { font-size: 20px; color: var(--ink-2); }
+.wf-countdown-today { font-size: 32px; }
+.wf-countdown-bar {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 10px; background: var(--surface-3); overflow: clip;
+}
+.wf-countdown-bar i { --p: 0; position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(calc(var(--p) / 100)); }
+.wf-countdown-none { font-size: 20px; color: var(--ink-2); font-style: italic; margin: auto; }
 
 /* ======================================================
    MEMORY ROW — col 2, row 1
@@ -266,17 +277,6 @@
 .wall-front-nophoto { position: absolute; inset: 0; display: grid; place-items: center; background: var(--news-ink); }
 .wall-front-nophoto p { font-size: 24px; font-style: italic; color: var(--news-ink-2); padding: 20px; text-align: center; }
 
-/* ======================================================
-   COUNTDOWN display (Countdown component)
-====================================================== */
-.wall-front-count { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.wall-front-count > b { font-size: 72px; line-height: .9; font-weight: 700; font-variant-numeric: lining-nums; flex: none; }
-.wall-front-count > b.wall-front-count-today { font-size: 48px; }
-.wall-front-count > span { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
-.wall-front-count-until { font-size: 20px; color: var(--ink-2); line-height: 1.2; }
-.wall-front-count-name { display: block; font-size: 26px; font-weight: 700; white-space: nowrap; overflow: clip visible; line-height: 1.2; }
-.wall-front-count-bar { width: 100%; max-width: 300px; height: 10px; border-radius: 6px; overflow: clip; position: relative; background: var(--surface-3); margin-top: 4px; }
-.wall-front-count-bar i { --p: 0; position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(calc(var(--p) / 100)); }
 
 /* ======================================================
    CHORE rings — base styles kept for wall-front-girl/girls
