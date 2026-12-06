@@ -34,6 +34,7 @@ import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
+import { IdlePage } from './wall/front/IdlePage.tsx';
 import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
@@ -236,7 +237,7 @@ export function App() {
   const [screenGen, setScreenGen] = useState(0);
   const [signOutFailed, setSignOutFailed] = useState(false);
 
-  const wallPage = path === '/panel' || path.startsWith('/panel/');
+  const wallPage = path === '/panel' || path.startsWith('/panel/') || path === '/idle';
   usePaintedSeason(wallPage || !seasonHeard ? null : season);
 
   function go(next: string) {
@@ -349,6 +350,7 @@ export function App() {
 
   if (path === '/panel') return <Panel />;
   if (path === '/panel/tasks') return <TasksWall />;
+  if (path === '/idle') return <IdlePage />;
 
   if (me === undefined) {
     return <div className="app"><div className="weave" /></div>;
