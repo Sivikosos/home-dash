@@ -119,13 +119,17 @@
 ====================================================== */
 .wf-countdown {
   grid-column: 1; grid-row: 3;
-  display: flex; align-items: center; padding: 0 24px; gap: 20px;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 14px 24px; gap: 6px;
 }
-.wf-countdown .wall-front-kick { font-size: 20px; flex-shrink: 0; }
-.wf-countdown .wall-front-count { flex: 1; min-width: 0; gap: 12px; margin-top: 0; }
+.wf-countdown-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-shrink: 0;
+}
+.wf-countdown-top .wall-front-kick { font-size: 20px; }
+.wf-countdown-date { font-size: 20px; color: var(--ink-2); flex-shrink: 0; }
+.wf-countdown .wall-front-count { flex: none; min-width: 0; gap: 12px; margin-top: 0; }
 .wf-countdown .wall-front-count > b { font-size: 56px; }
 .wf-countdown .wall-front-count > b.wall-front-count-today { font-size: 36px; }
-.wf-countdown .wall-front-count > span { font-size: 20px; }
 .wf-countdown-none { font-size: 20px; color: var(--ink-2); font-style: italic; }
 
 /* ======================================================
@@ -271,7 +275,6 @@
 .wall-front-count > span { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
 .wall-front-count-until { font-size: 20px; color: var(--ink-2); line-height: 1.2; }
 .wall-front-count-name { display: block; font-size: 26px; font-weight: 700; white-space: nowrap; overflow: clip visible; line-height: 1.2; }
-.wall-front-count-date { font-size: 20px; color: var(--ink-2); line-height: 1.2; }
 .wall-front-count-bar { width: 100%; max-width: 300px; height: 10px; border-radius: 6px; overflow: clip; position: relative; background: var(--surface-3); margin-top: 4px; }
 .wall-front-count-bar i { --p: 0; position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(calc(var(--p) / 100)); }
 

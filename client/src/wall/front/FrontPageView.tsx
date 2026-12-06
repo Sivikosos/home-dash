@@ -163,14 +163,12 @@ function Held({ head, lines, when }: { head: string; lines: string[]; when: stri
 function Countdown({ countdown }: { countdown: CalendarCountdown }) {
   const days = countdown.days_left;
   const pct = Math.max(0, Math.min(100, Math.round((60 - days) / 60 * 100)));
-  const targetDate = countdownDateLabel(countdown.date);
   return (
     <div className="wall-front-count" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
       {days >= 1 ? <b aria-hidden="true">{days}</b> : <b className="wall-front-count-today" aria-hidden="true">{countdown.words}</b>}
       <span aria-hidden="true">
         {days >= 1 ? <span className="wall-front-count-until">{days === 1 ? 'day' : 'days'} until</span> : null}
         <Fitted as="b" className="wall-front-count-name" sizes={COUNT_NAME_SIZES} text={countdown.label} />
-        <span className="wall-front-count-date">{targetDate}</span>
         <span className="wall-front-count-bar"><i style={{ '--p': pct } as CSSProperties} /></span>
       </span>
     </div>
@@ -344,7 +342,10 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
           <div className="wf-card wf-countdown">
             {countdown ? (
               <>
-                <span className="wall-front-kick">Counting down</span>
+                <div className="wf-countdown-top">
+                  <span className="wall-front-kick">Counting down</span>
+                  <span className="wf-countdown-date">{countdownDateLabel(countdown.date)}</span>
+                </div>
                 <Countdown countdown={countdown} />
               </>
             ) : (
