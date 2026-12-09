@@ -25,10 +25,11 @@ function WxIcon({ condition, size }: { condition: string; size: number }) {
   return <KitPicture place="wx" name={mark} on="card" size={size} />;
 }
 
+/** The on-screen keyboard: German QWERTZ, with its umlauts and ß. */
 const KBD_ROWS = [
-  ['Q','W','E','R','T','Y','U','I','O','P'],
-  ['A','S','D','F','G','H','J','K','L'],
-  ['Z','X','C','V','B','N','M','⌫'],
+  ['Q','W','E','R','T','Z','U','I','O','P','Ü'],
+  ['A','S','D','F','G','H','J','K','L','Ö','Ä'],
+  ['Y','X','C','V','B','N','M','ß','⌫'],
 ] as const;
 
 const PRESS_MS = 120;
