@@ -1043,9 +1043,9 @@ export function demoWeatherForecastDays(
   at = Date.now(),
 ): HAForecastDay[] {
   const today = dayOf(at, tz());
-  const conditions = ['sunny', 'partlycloudy', 'sunny', 'cloudy', 'sunny'] as const;
-  const highs = [72, 75, 74, 68, 71];
-  const lows = [54, 56, 55, 51, 53];
+  const conditions = ['sunny', 'partlycloudy', 'sunny', 'cloudy', 'sunny', 'partlycloudy', 'cloudy'] as const;
+  const highs = [72, 75, 74, 68, 71, 73, 69];
+  const lows = [54, 56, 55, 51, 53, 55, 52];
   return conditions.map((condition, idx) => ({
     datetime: `${shiftDay(today, idx)}T12:00:00Z`,
     condition,
