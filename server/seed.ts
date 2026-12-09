@@ -314,9 +314,6 @@ if (import.meta.main) {
   const issued = await issueSecrets(db);
 
   console.log(`Seeded ${members.length} people, ${counts.verses} verses, ${counts.catechism} catechism questions.`);
-  const cards = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM cards').get()?.n ?? 0;
-  const states = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM review_state').get()?.n ?? 0;
-  console.log(`${cards} shared cards → ${states} personal review states.`);
 
   if (issued.length) {
     const credentialsPath = initialCredentialsPath(dbPath);
