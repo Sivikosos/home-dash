@@ -46,8 +46,10 @@ import {
 } from './month.ts';
 import { layoutFor, planSheet, SHEET_START, sheetPage, type SheetLayout, type SheetProbe } from './day-sheet.ts';
 import { fitPageWords, windowStarts } from './fit-rows.ts';
+import { WEEK_DAY_NAMES } from '../../../../shared/week.ts';
 
-const WEEKDAY_HEADS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+/** Monday first: the family's week (shared/week.ts). */
+const WEEKDAY_HEADS = WEEK_DAY_NAMES.map((name) => name.slice(0, 3).toUpperCase());
 
 // ── reading ──
 

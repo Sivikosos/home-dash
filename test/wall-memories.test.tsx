@@ -151,6 +151,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
       'wall/front/Masthead.tsx': 'the front page\'s title, the kit\'s painted masthead; no photo at all',
+      'wall/watch/Watch.tsx': 'the Watch\'s painted dial and hands from /wall/watch/, and in each spoon the family member\'s chosen face (as PersonMark draws it); never a Pensieve memory',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
     // A file that is not a memory never draws one: it holds no Pensieve photo address and does not import the viewer's model.

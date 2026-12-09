@@ -105,13 +105,13 @@ const feed = (id: 'family' | 'work', extra: Partial<CalendarFeed> = {}): Calenda
 });
 function week(events: CalendarEvent[], extra: Partial<WallCalendarWeek> = {}): WallCalendarWeek {
   return {
-    from: '2026-11-22', to: '2026-11-28', today: '2026-11-24', now: new Date(NOW).toISOString(), tz: ZONE,
+    from: '2026-11-23', to: '2026-11-29', today: '2026-11-24', now: new Date(NOW).toISOString(), tz: ZONE,
     kept: { from: '2026-10-25', to: '2027-01-23' }, events, work_label: 'Papa', synced_at: new Date(NOW - 3 * 60_000).toISOString(),
     stale: false, feeds: [feed('family'), feed('work')], ...extra,
   };
 }
 const model = (events: CalendarEvent[], opts: { failed?: boolean; person?: string | null; data?: Partial<WallCalendarWeek> | null; now?: number } = {}) =>
-  buildWeek({ from: '2026-11-22', data: opts.data === null ? null : week(events, opts.data ?? {}), now: opts.now ?? NOW, failed: opts.failed ?? false, person: opts.person ?? null, people: PEOPLE });
+  buildWeek({ from: '2026-11-23', data: opts.data === null ? null : week(events, opts.data ?? {}), now: opts.now ?? NOW, failed: opts.failed ?? false, person: opts.person ?? null, people: PEOPLE });
 const withFaces = (node: ReactNode, people: WallPerson[] = PEOPLE) => renderToStaticMarkup(createElement(WallFacesProvider, { people, children: node }));
 
 /** A geometry: 1 px per minute from 9 AM, so every number is a minute. */
@@ -167,12 +167,12 @@ describe('route: the wall reads a week, on the LAN only', () => {
     const app = freshApp();
     row(app, 'a', 'Piano at the music school', '2026-11-24', 16, 'Music school');
     row(app, 'b', 'Saturday swim', '2026-11-28', 9, 'The pool');
-    row(app, 'c', 'Next Sunday thing', '2026-11-29', 9);
-    const res = await get(app, '?from=2026-11-22');
+    row(app, 'c', 'Next Monday thing', '2026-11-30', 9);
+    const res = await get(app, '?from=2026-11-23');
     expect(res.status).toBe(200);
     const body = (await res.json()) as serverWeek.WallCalendarWeek;
     expect(serverWeek.READY).toBe(true);
-    expect([body.from, body.to, body.today]).toEqual(['2026-11-22', '2026-11-28', '2026-11-24']);
+    expect([body.from, body.to, body.today]).toEqual(['2026-11-23', '2026-11-29', '2026-11-24']);
     expect(body.events.map((e) => [e.title, e.location])).toEqual([['Piano at the music school', 'Music school'], ['Saturday swim', 'The pool']]);
     expect(Object.keys(body).sort()).toEqual(['events', 'feeds', 'from', 'kept', 'now', 'stale', 'synced_at', 'to', 'today', 'tz', 'work_label']);
     // The Today block carries the same event field for field, place included.
@@ -189,38 +189,39 @@ describe('route: the wall reads a week, on the LAN only', () => {
     setSystemTime(new Date(NOW));
     const app = freshApp();
     row(app, 'a', 'Piano at the music school', '2026-11-24', 16, 'Music school');
-    const res = await get(app, '?from=2026-11-22', { 'cf-connecting-ip': '203.0.113.9' });
+    const res = await get(app, '?from=2026-11-23', { 'cf-connecting-ip': '203.0.113.9' });
     expect(res.status).toBe(404);
     expect(await res.text()).not.toContain('Piano');
     app.db.close();
   });
 
-  test('route: no first day is this Sunday; a malformed or too-late one is a 400; other methods are 404', async () => {
+  test('route: no first day is this Monday; a malformed or too-late one is a 400; other methods are 404', async () => {
     setSystemTime(new Date(NOW));
     const app = freshApp();
-    expect(((await (await get(app)).json()) as serverWeek.WallCalendarWeek).from).toBe('2026-11-22');
+    expect(((await (await get(app)).json()) as serverWeek.WallCalendarWeek).from).toBe('2026-11-23');
     expect((await get(app, '?from=2026-02-30')).status).toBe(400);
     expect((await get(app, '?from=next-week')).status).toBe(400);
     expect((await get(app, '?from=9999-12-26')).status).toBe(400);
     expect((await get(app, '?from=9999-12-25')).status).toBe(200);
     expect((await app.fetch(new Request('http://burrow.local/api/panel/m/calendar/week', { method: 'POST' }), '192.0.2.42')).status).toBe(404);
-    expect(serverWeek.sundayOf('2026-11-24')).toBe('2026-11-22');
+    expect(serverWeek.wallWeekFrom(null, '2026-11-24')).toBe('2026-11-23');
+    expect(serverWeek.wallWeekFrom(null, '2026-11-29')).toBe('2026-11-23'); // a Sunday ends its week
     app.db.close();
   });
 
   test('route: only mirrored days are asked of the database, and reading writes nothing, even with no feed rows', async () => {
     setSystemTime(new Date(NOW));
     const app = freshApp();
-    row(app, 'old', 'Long ago', '2026-09-10', 9);
-    const before = (await (await get(app, '?from=2026-09-06')).json()) as serverWeek.WallCalendarWeek;
+    row(app, 'old', 'Long ago', '2025-12-10', 9);
+    const before = (await (await get(app, '?from=2025-12-08')).json()) as serverWeek.WallCalendarWeek;
     expect(before.events).toEqual([]);
-    expect(before.kept).toEqual({ from: '2026-10-25', to: '2027-01-23' });
+    expect(before.kept).toEqual({ from: '2026-01-01', to: '2027-12-31' });
     app.db.close();
     const bare = createApp(join(tmp, `${rid('wall-week-bare')}.sqlite`));
     seedUsers(bare.db);
     const changes = () => bare.db.query<{ n: number }, []>('SELECT total_changes() AS n').get()!.n;
     const at = changes();
-    const body = (await (await get(bare, '?from=2026-11-22')).json()) as serverWeek.WallCalendarWeek;
+    const body = (await (await get(bare, '?from=2026-11-23')).json()) as serverWeek.WallCalendarWeek;
     expect(body.feeds.map((f) => f.state)).toEqual(['not_connected', 'not_connected']);
     expect(changes()).toBe(at);
     expect(bare.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM calendar_feeds').get()!.n).toBe(0);
@@ -230,15 +231,15 @@ describe('route: the wall reads a week, on the LAN only', () => {
   test('contract: the client and server week shapes are the same in both directions', () => {
     const a: serverWeek.WallCalendarWeek = week([]);
     const b: WallCalendarWeek = a;
-    expect(b.from).toBe('2026-11-22');
+    expect(b.from).toBe('2026-11-23');
   });
 });
 
 describe('blocks: seven days as columns, each event from its start to its end (ISC-20)', () => {
-  test('blocks: the week is Sunday to Saturday, and a block\'s top and height come from its real start and end', () => {
+  test('blocks: the week is Monday to Sunday, and a block\'s top and height come from its real start and end', () => {
     const m = model([timed('2026-11-24', '10:00', '12:00', 'Hang the lights'), timed('2026-11-25', '13:30', '15:00', 'Bake the pies')]);
-    expect(m.days.map((d) => `${d.name} ${d.date}`)).toEqual(['SUN 22', 'MON 23', 'TUE 24', 'WED 25', 'THU 26', 'FRI 27', 'SAT 28']);
-    expect(m.timed.map((list) => list.length)).toEqual([0, 0, 1, 1, 0, 0, 0]);
+    expect(m.days.map((d) => `${d.name} ${d.date}`)).toEqual(['MON 23', 'TUE 24', 'WED 25', 'THU 26', 'FRI 27', 'SAT 28', 'SUN 29']);
+    expect(m.timed.map((list) => list.length)).toEqual([0, 1, 1, 0, 0, 0, 0]);
     expect([m.hours.from, m.hours.to]).toEqual([DAY_FROM, DAY_TO]);
     const [block] = layoutDay({ items: [{ id: 'x', start: 600, end: 720 }], y: Y, bottom: 9999, wordsHeight: words(), moreHeight: words(64) });
     expect(block).toMatchObject({ kind: 'event', top: 60, realTop: 60, realHeight: 120, height: 120 - BLOCK_GAP, lanes: 1 });
@@ -280,7 +281,7 @@ describe('overlap: side by side, then "+N more" (ISC-21)', () => {
 describe('now: a line at the current time on today\'s column (ISC-22)', () => {
   test('now line: it sits at the minute now on today\'s column, and the door\'s clock refreshes it within 60 s', () => {
     const m = model([]);
-    expect(m.now).toEqual({ column: 2, minutes: 14 * 60 + 34 });
+    expect(m.now).toEqual({ column: 1, minutes: 14 * 60 + 34 });
     // To the second: the line stands where now is, not at the last whole minute.
     expect(model([], { now: NOW + 45_000 }).now!.minutes).toBe(14 * 60 + 34.75);
     expect(model([], { now: NOW + 60_000 }).now!.minutes).toBe(14 * 60 + 35);
@@ -289,11 +290,11 @@ describe('now: a line at the current time on today\'s column (ISC-22)', () => {
     expect(source('client/src/wall/views/WallDayDoor.tsx')).toContain('<WallWeek panel={panel} now={now} visible={page === \'week\'} />');
     // The hours reach to cover now when the week needs them (7 AM to 10 PM), and there is no line outside them.
     const evening = model([], { now: Date.parse('2026-11-25T03:10:00Z') });
-    expect(evening.now).toEqual({ column: 2, minutes: 21 * 60 + 10 });
+    expect(evening.now).toEqual({ column: 1, minutes: 21 * 60 + 10 });
     expect(evening.hours.to).toBeGreaterThanOrEqual(22 * 60);
     expect(model([], { now: Date.parse('2026-11-25T05:30:00Z') }).now).toBeNull();
     // Another week holds no line.
-    expect(buildWeek({ from: '2026-11-29', data: null, now: NOW, failed: false, person: null, people: PEOPLE }).now).toBeNull();
+    expect(buildWeek({ from: '2026-11-30', data: null, now: NOW, failed: false, person: null, people: PEOPLE }).now).toBeNull();
   });
 });
 
@@ -308,14 +309,15 @@ describe('today: today\'s column says TODAY (ISC-23)', () => {
 
 describe('all day: one bar per event across its days (ISC-24)', () => {
   test('all day: an all-day event and a several-day one each lie once across the days they cover, in lanes', () => {
-    const m = model([allDay('2026-11-26', '2026-11-27', 'Thanksgiving'), allDay('2026-11-27', '2026-11-30', 'Cousins sleepover'), allDay('2026-11-26', '2026-11-28', 'Grandparents visit')]);
+    // Cousins sleepover runs Saturday to Monday, past the week's last day (Sunday), so it does not end here.
+    const m = model([allDay('2026-11-26', '2026-11-27', 'Thanksgiving'), allDay('2026-11-28', '2026-12-01', 'Cousins sleepover'), allDay('2026-11-26', '2026-11-28', 'Grandparents visit')]);
     const bars = m.bars.map((b) => [b.title, b.from, b.to, b.lane, b.endsHere]);
-    expect(bars).toEqual([['Grandparents visit', 4, 5, 0, true], ['Thanksgiving', 4, 4, 1, true], ['Cousins sleepover', 5, 6, 1, false]]);
+    expect(bars).toEqual([['Grandparents visit', 3, 4, 0, true], ['Thanksgiving', 3, 3, 1, true], ['Cousins sleepover', 5, 6, 0, false]]);
     expect(m.lanes).toBe(2);
-    expect(m.bars.find((b) => b.title === 'Cousins sleepover')!.range).toBe('Fri–Sun');
+    expect(m.bars.find((b) => b.title === 'Cousins sleepover')!.range).toBe('Sat–Mon');
     // A timed event over three days or more is a bar too, never a block per day.
     const long = model([timed('2026-11-23', '18:00', '10:00', 'Camp', 'family', null, '2026-11-26')]);
-    expect(long.bars.map((b) => [b.title, b.from, b.to])).toEqual([['Camp', 1, 4]]);
+    expect(long.bars.map((b) => [b.title, b.from, b.to])).toEqual([['Camp', 0, 3]]);
     expect(long.timed.flat()).toEqual([]);
   });
 });
@@ -328,11 +330,11 @@ describe('outside: an event outside the hours is named on its day (ISC-25)', () 
       timed('2026-11-27', '23:30', '0:30', 'Late drive', 'family', null, '2026-11-28'),
     ];
     const m = model(events);
-    expect(m.earlier[4]).toMatchObject({ more: 1 });
-    expect(m.earlier[4]!.first.event.title).toBe('Feed the dog');
-    expect(m.later[2]!.first.event.title).toBe('Movie');
-    expect(m.later[5]!.first.event.title).toBe('Late drive');
-    expect(m.earlier[6]!.first.event.title).toBe('Late drive');
+    expect(m.earlier[3]).toMatchObject({ more: 1 });
+    expect(m.earlier[3]!.first.event.title).toBe('Feed the dog');
+    expect(m.later[1]!.first.event.title).toBe('Movie');
+    expect(m.later[4]!.first.event.title).toBe('Late drive');
+    expect(m.earlier[5]!.first.event.title).toBe('Late drive');
     const named = [...m.timed.flat().map((p) => p.id), ...m.earlier.flatMap((l) => l?.ids ?? []), ...m.later.flatMap((l) => l?.ids ?? [])];
     for (const event of events) expect(named).toContain(event.id);
     expect(lineTitle('Turkey in: Papa')).toBe('Turkey in');
@@ -342,14 +344,15 @@ describe('outside: an event outside the hours is named on its day (ISC-25)', () 
 
 describe('moving: the week before, the week after, back to this week (ISC-26)', () => {
   test('moving: one step a week either way, and the title says the week in words', () => {
-    expect(weekOf('2026-11-24')).toBe('2026-11-22');
-    expect(thisWeekFrom(NOW)).toBe('2026-11-22');
-    expect(moveWeek('2026-11-22', -1)).toBe('2026-11-15');
-    expect(moveWeek('2026-11-22', 1)).toBe('2026-11-29');
-    expect(weekTitle('2026-11-22')).toBe('Nov 22 – 28');
-    expect(weekTitle('2026-11-29')).toBe('Nov 29 – Dec 5');
+    expect(weekOf('2026-11-24')).toBe('2026-11-23');
+    expect(weekOf('2026-11-29')).toBe('2026-11-23'); // a Sunday ends its week
+    expect(thisWeekFrom(NOW)).toBe('2026-11-23');
+    expect(moveWeek('2026-11-23', -1)).toBe('2026-11-16');
+    expect(moveWeek('2026-11-23', 1)).toBe('2026-11-30');
+    expect(weekTitle('2026-11-23')).toBe('Nov 23 – 29');
+    expect(weekTitle('2026-11-30')).toBe('Nov 30 – Dec 6');
     const m = model([]);
-    expect([m.prev, m.next, m.thisWeek]).toEqual(['Nov 15', 'Nov 29', true]);
+    expect([m.prev, m.next, m.thisWeek]).toEqual(['Nov 16', 'Nov 30', true]);
     const store = createWeekStore();
     store.set({ offset: 2, person: 'u-alma' });
     expect(store.get()).toEqual({ offset: 2, person: 'u-alma' });
@@ -359,8 +362,8 @@ describe('moving: the week before, the week after, back to this week (ISC-26)', 
     setSystemTime(new Date(NOW));
     try {
       const nav = withFaces(createElement(WallWeekNav));
-      expect(nav).toMatch(/data-week-move="-1" aria-label="The week before: Nov 15"/);
-      expect(nav).toMatch(/data-week-move="1" aria-label="The week after: Nov 29"/);
+      expect(nav).toMatch(/data-week-move="-1" aria-label="The week before: Nov 16"/);
+      expect(nav).toMatch(/data-week-move="1" aria-label="The week after: Nov 30"/);
       expect(nav).toContain('data-week-title=""');
     } finally {
       setSystemTime();
@@ -387,8 +390,8 @@ describe('carries: each block its faces, each day its weather and its dinner (IS
     expect(thu).not.toContain('wall-dwx');
     expect(thu).not.toContain('data-dinner');
     // A day gone by says so in words instead of a forecast.
-    const sun = html.slice(html.indexOf('data-week-head="2026-11-22"'), html.indexOf('data-week-head="2026-11-23"'));
-    expect(sun).toContain('<em>gone by</em>');
+    const mon = html.slice(html.indexOf('data-week-head="2026-11-23"'), html.indexOf('data-week-head="2026-11-24"'));
+    expect(mon).toContain('<em>gone by</em>');
     const none = withFaces(createElement(WallWeek, { panel: panel(false), now: NOW, visible: true }));
     expect(none).not.toContain('wall-dwx');
     expect(none).not.toContain('data-dinner');
@@ -396,7 +399,7 @@ describe('carries: each block its faces, each day its weather and its dinner (IS
 
   test('day carries: each block wears its event\'s faces, a work event its person\'s first', () => {
     const m = model([timed('2026-11-24', '16:30', '17:30', 'Piano: Beatrix, Cora'), timed('2026-11-24', '11:00', '11:30', 'Sponsor call', 'work'), timed('2026-11-24', '13:00', '14:00', 'Bake the pies')]);
-    const faces = Object.fromEntries(m.timed[2]!.map((p) => [p.event.title, p.faces]));
+    const faces = Object.fromEntries(m.timed[1]!.map((p) => [p.event.title, p.faces]));
     expect(faces['Piano: Beatrix, Cora']).toEqual({ kind: 'people', ids: ['u-bea', 'u-cora'] });
     expect(faces['Sponsor call']).toEqual({ kind: 'people', ids: ['u-papa'] });
     expect(faces['Bake the pies']).toEqual({ kind: 'family' });
@@ -438,12 +441,12 @@ describe('cannot tell: a failed or stale read says so in words (ISC-28)', () => 
     const applied: string[] = [], failed: string[] = [];
     let answer: unknown = week([]);
     const reader = createWeekReader({ load: async () => answer, apply: (from) => applied.push(from), fail: (from) => failed.push(from), timeoutMs: 50 });
-    await reader.read('2026-11-22');
-    answer = { from: '2026-11-29' };
-    await reader.read('2026-11-22');
-    expect([applied, failed]).toEqual([['2026-11-22'], ['2026-11-22']]);
+    await reader.read('2026-11-23');
+    answer = { from: '2026-11-30' };
+    await reader.read('2026-11-23');
+    expect([applied, failed]).toEqual([['2026-11-23'], ['2026-11-23']]);
     const timers: [() => void, number][] = [];
-    const stop = reader.start(() => '2026-11-22', (run, ms) => { timers.push([run, ms]); return timers.length; }, () => undefined);
+    const stop = reader.start(() => '2026-11-23', (run, ms) => { timers.push([run, ms]); return timers.length; }, () => undefined);
     expect(timers[0]![1]).toBe(PANEL_POLL_MS);
     stop();
   });
@@ -612,10 +615,10 @@ describe('the lane is on, and its page is the wall\'s own', () => {
     const m = model(ten);
     expect(m.lanes).toBe(WEEK_BAR_LANES);
     expect(m.bars).toHaveLength(WEEK_BAR_LANES);
+    expect(m.bandMore[1]).toMatchObject({ count: 7 });
     expect(m.bandMore[2]).toMatchObject({ count: 7 });
-    expect(m.bandMore[3]).toMatchObject({ count: 7 });
-    expect(m.bandMore[1]).toBeNull();
-    expect(m.days[2]!.count).toBe(10);
+    expect(m.bandMore[0]).toBeNull();
+    expect(m.days[1]!.count).toBe(10);
     const geo = weekGeometry(m, 1832, 910);
     expect(geo.gridBottom - geo.gridTop).toBeGreaterThan(450);
     const card = weekDayCard('2026-11-24', m, week(ten), NOW, null, PEOPLE);
@@ -630,12 +633,12 @@ describe('the lane is on, and its page is the wall\'s own', () => {
     // Six-day event spanning across weeks into kept: continuation bar keeps range hidden.
     const shortMulti = allDay('2026-11-20', '2026-11-26', 'Short trip');
 
-    // Retention straddle: Sun-Tue before kept.from ('2026-11-25'), Wed-Sat kept.
+    // Retention straddle: Mon-Tue before kept.from ('2026-11-25'), Wed-Sun kept.
     const straddle = week([longEvent, shortMulti], { kept: { from: '2026-11-25', to: '2027-01-23' } });
-    const m = buildWeek({ from: '2026-11-22', data: straddle, now: NOW, failed: false, person: null, people: PEOPLE });
+    const m = buildWeek({ from: '2026-11-23', data: straddle, now: NOW, failed: false, person: null, people: PEOPLE });
     const unkeptCard = weekDayCard('2026-11-23', m, straddle, NOW, null, PEOPLE);
     expect(unkeptCard.sub).toBe('Not kept on the wall');
-    expect(unkeptCard.none).toContain('25 November to 23 January');
+    expect(unkeptCard.none).toContain('25 November 2026 to 23 January 2027');
 
     // Moved open event inside refreshed week updates header, weather and dinner to its new day.
     const beforeEv: CalendarEvent = { ...timed('2026-11-24', '14:00', '15:00', 'Piano moved'), id: 'family:move-1' };
@@ -674,7 +677,7 @@ describe('the lane is on, and its page is the wall\'s own', () => {
       const shortBar = dom.container.querySelector(`[data-week-bar-event="${shortMulti.id}"]`)!;
       expect(shortBar.textContent).not.toContain('Fri–Tue');
       expect(dom.container.querySelector('[data-week-band-more="2026-11-25"]')?.textContent).toBe('+2 more');
-      expect(dom.container.querySelector('[data-week-head="2026-11-22"]')?.getAttribute('aria-label')).toContain('not kept on the wall');
+      expect(dom.container.querySelector('[data-week-head="2026-11-23"]')?.getAttribute('aria-label')).toContain('not kept on the wall');
       await act(async () => { root.unmount(); });
     } finally {
       globalThis.fetch = realFetch;

@@ -13,7 +13,7 @@ import {
   fetchWindow,
   readCalendarView,
   shiftWeek,
-  sundayOf,
+  weekStartOf,
   weekGrid,
   weekTitle,
   writeCalendarView,
@@ -213,14 +213,17 @@ function todayDays(html: string): string[] {
 }
 
 describe('the week helpers', () => {
-  test('finds the Sunday on or before a day, including the spring DST seam', () => {
-    expect(sundayOf('2026-11-05')).toBe('2026-11-01');
-    expect(sundayOf('2026-11-01')).toBe('2026-11-01');
-    expect(sundayOf('2026-11-07')).toBe('2026-11-01');
-    expect(sundayOf('2026-03-11')).toBe('2026-03-08');
+  test('finds the Monday on or before a day, including the spring DST seam', () => {
+    expect(weekStartOf('2026-11-05')).toBe('2026-11-02');
+    expect(weekStartOf('2026-11-02')).toBe('2026-11-02');
+    expect(weekStartOf('2026-11-08')).toBe('2026-11-02');
+    expect(weekStartOf('2026-11-01')).toBe('2026-10-26'); // a Sunday ends the week before
+    expect(weekStartOf('2026-03-11')).toBe('2026-03-09');
+    expect(weekStartOf('2026-03-08')).toBe('2026-03-02'); // the US spring DST day, a Sunday
+    expect(weekStartOf('2026-03-29')).toBe('2026-03-23'); // the European one, also a Sunday
   });
 
-  test('builds one exact Sunday-through-Saturday fetch window across DST', () => {
+  test('builds one exact seven-day fetch window across DST', () => {
     expect(weekGrid('2026-03-08').days).toEqual([
       '2026-03-08',
       '2026-03-09',
@@ -264,19 +267,20 @@ describe('the week helpers', () => {
 describe('the wrapper', () => {
   test('selects exact month and seven-day week fetch windows', () => {
     const cursor = { year: 2026, month: 10 };
-    const month = fetchWindow('month', cursor, '2026-11-01');
-    const week = fetchWindow('week', cursor, '2026-11-01');
+    const month = fetchWindow('month', cursor, '2026-11-02');
+    const week = fetchWindow('week', cursor, '2026-11-02');
 
-    expect(month).toEqual({ from: '2026-11-01', to: '2026-12-05' });
-    expect(week).toEqual({ from: '2026-11-01', to: '2026-11-07' });
+    // November 2026 starts on a Sunday, so its Monday-first grid opens on Monday 26 October: six rows.
+    expect(month).toEqual({ from: '2026-10-26', to: '2026-12-06' });
+    expect(week).toEqual({ from: '2026-11-02', to: '2026-11-08' });
     expect(weekGrid(week.from).days).toEqual([
-      '2026-11-01',
       '2026-11-02',
       '2026-11-03',
       '2026-11-04',
       '2026-11-05',
       '2026-11-06',
       '2026-11-07',
+      '2026-11-08',
     ]);
   });
 
@@ -335,7 +339,7 @@ describe('the wrapper', () => {
     expect(todayEnd).toBeGreaterThan(todayStart);
     expect(todayPath).toContain('const houseToday = todayIn(range?.tz ?? null);');
     expect(todayPath).toContain('setCursor(monthOf(houseToday))');
-    expect(todayPath).toContain('setWeek(sundayOf(houseToday))');
+    expect(todayPath).toContain('setWeek(weekStartOf(houseToday))');
     expect(todayPath).not.toContain('new Date(');
     expect(todayPath).not.toContain('Date.now(');
   });

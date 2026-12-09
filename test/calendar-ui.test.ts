@@ -209,40 +209,44 @@ function keeperState(feeds: CalendarFeed[]): CalendarState {
 }
 
 describe('The Calendar — the month page', () => {
-  test('November 2026 opens as a Sunday-first grid of whole weeks, today marked', () => {
+  test('November 2026 opens as a Monday-first grid of whole weeks, today marked', () => {
     const html = monthHtml(RANGE);
     const grid = monthGrid({ year: 2026, month: 10 });
 
+    // 1 November 2026 is a Sunday, the last day of its week: the grid opens on Monday 26 October.
     expect(html.length).toBeGreaterThan(0);
-    expect(grid.from).toBe('2026-11-01');
-    expect(grid.to).toBe('2026-12-05');
-    expect(grid.weeks).toHaveLength(5);
-    expect(grid.weeks.flat()).toHaveLength(35);
+    expect(grid.from).toBe('2026-10-26');
+    expect(grid.to).toBe('2026-12-06');
+    expect(grid.weeks).toHaveLength(6);
+    expect(grid.weeks.flat()).toHaveLength(42);
     expect(monthTitle({ year: 2026, month: 10 })).toBe('November 2026');
     expect(html).toContain('>The Calendar<');
     expect(html).toContain('>November 2026<');
-    expect(html.match(/data-cal-day="/g) ?? []).toHaveLength(35);
+    expect(html.match(/data-cal-day="/g) ?? []).toHaveLength(42);
+    expect(html).toContain('>Mon</span>');
     expect(html).toContain('>Sun</span>');
-    expect(html).toContain('>Sat</span>');
+    expect(html.indexOf('>Mon</span>')).toBeLessThan(html.indexOf('>Sun</span>'));
     expect(cellFor(html, '2026-11-05')).toContain('data-today="true"');
     expect(cellFor(html, '2026-11-04')).toContain('data-today="false"');
     // Leading/trailing days are dimmed, never dropped.
     expect(cellFor(html, '2026-12-01')).toContain('data-outside="true"');
     expect(cellFor(html, '2026-11-30')).toContain('data-outside="false"');
-    expect(html.match(/data-outside="true"/g) ?? []).toHaveLength(5);
+    expect(cellFor(html, '2026-10-26')).toContain('data-outside="true"');
+    expect(html.match(/data-outside="true"/g) ?? []).toHaveLength(12);
   });
 
   test('a six-row month and a four-row month both ask for exactly what they draw', () => {
     const six = monthGrid({ year: 2026, month: 7 });
-    const four = monthGrid({ year: 2026, month: 1 });
+    // February 2027 starts on a Monday and has 28 days: exactly four Monday-first weeks.
+    const four = monthGrid({ year: 2027, month: 1 });
 
     expect(six.weeks).toHaveLength(6);
-    expect(six.from).toBe('2026-07-26');
-    expect(six.to).toBe('2026-09-05');
+    expect(six.from).toBe('2026-07-27');
+    expect(six.to).toBe('2026-09-06');
     expect(six.weeks.flat()).toHaveLength(42);
     expect(four.weeks).toHaveLength(4);
-    expect(four.from).toBe('2026-02-01');
-    expect(four.to).toBe('2026-02-28');
+    expect(four.from).toBe('2027-02-01');
+    expect(four.to).toBe('2027-02-28');
     // The contract caps a range request at 62 days; the widest grid is 42.
     expect(six.weeks.flat().length).toBeLessThanOrEqual(62);
   });
@@ -446,7 +450,7 @@ describe('The Calendar — four honest connection states', () => {
     expect(html).toContain('data-cal-state="not-connected"');
     expect(html).not.toMatch(/error|failed|could not/i);
     // The month is still drawn, so the family sees where they are.
-    expect(html.match(/data-cal-day="/g) ?? []).toHaveLength(35);
+    expect(html.match(/data-cal-day="/g) ?? []).toHaveLength(42);
     expect(html).toContain('>November 2026<');
   });
 

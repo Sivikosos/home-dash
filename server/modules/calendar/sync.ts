@@ -35,8 +35,12 @@ import { FEED_IDS, type CalendarFeedId } from './types.ts';
 import { keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
 import { settleDue } from './write/settle.ts';
 
-export const WINDOW_BACK_DAYS = 30;
-export const WINDOW_FORWARD_DAYS = 60;
+/**
+ * The mirror holds whole calendar years: from 1 January of the family's
+ * current year through 31 December of the year after (this year + the next).
+ * It turns over at New Year in the house's zone, not day by day.
+ */
+export const WINDOW_YEARS_AHEAD = 1;
 
 const BACKOFF_BASE_MS = 60_000;
 const BACKOFF_MAX_MS = 60 * 60 * 1000;
@@ -59,9 +63,9 @@ export type SyncWindow = {
 
 /** The window a sync asks Google for, measured in the family's own days. */
 export function syncWindow(at: number, zone = tz()): SyncWindow {
-  const today = dayOf(at, zone);
-  const fromDay = shiftDay(today, -WINDOW_BACK_DAYS);
-  const toDay = shiftDay(today, WINDOW_FORWARD_DAYS);
+  const year = Number(dayOf(at, zone).slice(0, 4));
+  const fromDay = `${String(year).padStart(4, '0')}-01-01`;
+  const toDay = `${String(year + WINDOW_YEARS_AHEAD).padStart(4, '0')}-12-31`;
   return {
     fromDay,
     toDay,

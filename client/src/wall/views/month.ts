@@ -16,6 +16,7 @@ import { createAnswerOrder } from '../../answer-order.ts';
 import { houseDay } from '../home/header.ts';
 import { workOf } from '../people/match.ts';
 import { PANEL_POLL_MS, PANEL_READ_TIMEOUT_MS } from '../home/reader.ts';
+import { mondayOf, weekColumn } from '../../../../shared/week.ts';
 
 // ── days as YYYY-MM-DD, at noon UTC (the same arithmetic as screens/Calendar.tsx) ──
 
@@ -47,10 +48,10 @@ export function monthOf(day: string): MonthCursor {
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
 }
 
-/** Sunday-first whole weeks, four to six of them: the month's days and the days either side that complete its weeks. */
+/** Monday-first whole weeks, four to six of them: the month's days and the days either side that complete its weeks. */
 export function monthWeeks({ year, month }: MonthCursor): string[][] {
   const first = new Date(Date.UTC(year, month, 1, 12));
-  const lead = first.getUTCDay();
+  const lead = weekColumn(dayKey(first));
   const length = new Date(Date.UTC(year, month + 1, 0, 12)).getUTCDate();
   const from = addDays(dayKey(first), -lead);
   return Array.from({ length: Math.ceil((lead + length) / 7) }, (_, row) => Array.from({ length: 7 }, (_, column) => addDays(from, row * 7 + column)));
@@ -78,7 +79,7 @@ export type WallCalendarMonth = {
 
 export const WALL_MONTH_PATH = '/api/panel/m/calendar/month';
 
-/** The days the Burrow mirrors: 30 back and 60 forward of the family's today. */
+/** The days the Burrow mirrors: 1 January this year to 31 December next year (server/modules/calendar/sync.ts). */
 export type KeptWindow = { from: string; to: string };
 
 const MONTHS = [
@@ -99,10 +100,15 @@ export function longDay(day: string): string {
   return `${WEEKDAYS[at.getUTCDay()]} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
 }
 
-/** '22 October': a window's edge in words. */
+/** '22 October': a day in words, where its year goes without saying. */
 export function shortDay(day: string): string {
   const at = noonUtc(day);
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
+}
+
+/** '1 January 2026': the mirror's edge in words. It spans two years, so the year is always said. */
+export function keptDay(day: string): string {
+  return `${shortDay(day)} ${day.slice(0, 4).replace(/^0+/, '')}`;
 }
 
 /**
@@ -387,8 +393,8 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
   const inMonth = (day: string) => day.slice(0, 7) === key;
   const events = data && data.month === key ? [...data.events].sort(byStart) : [];
   const health = data ? calendarHealth(data.feeds, data.tz) : null;
-  const thisSunday = addDays(today, -noonUtc(today).getUTCDay());
-  const anyAhead = grid.some((week) => week[0]! >= thisSunday);
+  const thisWeekStart = mondayOf(today);
+  const anyAhead = grid.some((week) => week[0]! >= thisWeekStart);
 
   const weeks: MonthWeek[] = grid.map((days) => {
     const first = days[0]!, last = days[6]!;
@@ -468,7 +474,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
       bars,
       lanes: lanes.length,
       quiet: data !== null && ownDays.length === 7 && ownDays.every((cell) => cell.count === 0),
-      goneBy: anyAhead && first < thisSunday,
+      goneBy: anyAhead && first < thisWeekStart,
     };
   });
 
@@ -477,7 +483,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
   const gone = window && ownDays.every((cell) => notKept(cell.kept))
     ? {
       title: `${MONTHS[cursor.month]} is ${ownDays[0]!.kept === 'before' ? 'further back' : 'further ahead'} than the wall keeps`,
-      body: `The wall holds the calendar from ${shortDay(window.from)} to ${shortDay(window.to)}. Tap the month's name to come back to ${backTo}.`,
+      body: `The wall holds the calendar from ${keptDay(window.from)} to ${keptDay(window.to)}. Tap the month's name to come back to ${backTo}.`,
     }
     : null;
   const blind = gone ? null
@@ -498,7 +504,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
     prev: shortMonth(shiftMonth(cursor, -1).month),
     next: shortMonth(shiftMonth(cursor, 1).month),
     thisMonth,
-    todayColumn: thisMonth ? noonUtc(today).getUTCDay() : null,
+    todayColumn: thisMonth ? weekColumn(today) : null,
     weeks,
     gone,
     blind,
@@ -538,8 +544,8 @@ function monthStatus(input: {
   const cut = ownDays.filter((cell) => notKept(cell.kept));
   if (window && cut.length > 0 && cut.length < ownDays.length) {
     return cut[0]!.kept === 'before'
-      ? { warn: true, text: `Before ${shortDay(window.from)} is not kept on the wall` }
-      : { warn: true, text: `After ${shortDay(window.to)} is not on the wall yet` };
+      ? { warn: true, text: `Before ${keptDay(window.from)} is not kept on the wall` }
+      : { warn: true, text: `After ${keptDay(window.to)} is not on the wall yet` };
   }
   const at = houseClock(data.synced_at, data.tz);
   const which = health && health.wired > 1 ? 'Both calendars' : 'The calendar';
@@ -733,7 +739,7 @@ export function dayCard(day: string, data: WallCalendarMonth | null, kept: KeptW
   if (notKept(state)) {
     return {
       day, title, today: isToday, sub: 'Not kept on the wall', rows: [],
-      none: `The wall keeps the calendar from ${shortDay(window!.from)} to ${shortDay(window!.to)}. This day is outside it.`,
+      none: `The wall keeps the calendar from ${keptDay(window!.from)} to ${keptDay(window!.to)}. This day is outside it.`,
     };
   }
   // A day the window moved onto after this month was read: the held answer never saw it, so it says nothing of it.

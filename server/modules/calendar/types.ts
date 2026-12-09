@@ -115,6 +115,8 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /** The wall panel only: events from now through the next fortnight, for the idle page's Watch (calendar/watch.ts). */
+  watch?: CalendarEvent[];
 };
 
 export type CalendarState = {
@@ -154,9 +156,9 @@ export type WallCalendarMonth = {
   today: string;
   now: string;
   tz: string;
-  /** Sunday before the 1st to Saturday after the last: the grid's days, inclusive. */
+  /** Monday on or before the 1st to Sunday on or after the last: the grid's days, inclusive. */
   grid: { from: string; to: string };
-  /** The days the Burrow mirrors (30 back, 60 forward): no event outside them is served. */
+  /** The days the Burrow mirrors (this year and the next, 1 January to 31 December): no event outside them is served. */
   kept: { from: string; to: string };
   events: WallMonthEvent[];
   /** The Today block's own words for the work feed's person, e.g. 'Dad'. */

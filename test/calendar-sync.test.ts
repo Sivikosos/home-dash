@@ -220,13 +220,16 @@ afterAll(() => {
 });
 
 describe('the window a sync asks for', () => {
-  test('is thirty days back and sixty forward, in the family zone', () => {
+  test('is this whole year and the whole next one, in the family zone', () => {
     const window = syncWindow(NOW);
-    expect(window.fromDay).toBe('2026-07-30');
-    expect(window.toDay).toBe('2026-10-28');
-    expect(window.timeMin).toBe('2026-07-30T05:00:00.000Z'); // midnight CDT
-    // Exclusive: midnight that ENDS 10-28, so the whole of that day is in.
-    expect(window.timeMax).toBe('2026-10-29T05:00:00.000Z');
+    expect(window.fromDay).toBe('2026-01-01');
+    expect(window.toDay).toBe('2027-12-31');
+    expect(window.timeMin).toBe('2026-01-01T06:00:00.000Z'); // midnight CST
+    // Exclusive: midnight that ENDS 2027-12-31, so the whole of that day is in.
+    expect(window.timeMax).toBe('2028-01-01T06:00:00.000Z');
+    // It turns over at New Year in the house, not in UTC: 11 PM on 31 December is still the old year.
+    expect(syncWindow(Date.parse('2027-01-01T05:00:00Z')).fromDay).toBe('2026-01-01');
+    expect(syncWindow(Date.parse('2027-01-01T06:00:00Z'))).toMatchObject({ fromDay: '2027-01-01', toDay: '2028-12-31' });
   });
 });
 

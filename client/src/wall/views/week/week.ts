@@ -28,7 +28,7 @@ import {
   longDay,
   noonUtc,
   rangeWords,
-  shortDay,
+  keptDay,
   shortMonth,
   wallToday,
   workMark,
@@ -36,6 +36,7 @@ import {
   type DayCard,
   type DayRow,
 } from '../month.ts';
+import { mondayOf } from '../../../../../shared/week.ts';
 
 // ── what the wall's week read answers (server/modules/calendar/week.ts) ──
 
@@ -60,9 +61,9 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 
 // ── weeks ──
 
-/** The Sunday on or before a day: the family's week begins on Sunday, as the month's grid does. */
+/** The Monday on or before a day: the family's week begins on Monday, as the month's grid does (shared/week.ts). */
 export function weekOf(day: string): string {
-  return addDays(day, -noonUtc(day).getUTCDay());
+  return mondayOf(day);
 }
 
 /** The week the house is in now, by the header's house day. */
@@ -399,7 +400,7 @@ export function buildWeek({ from, data, now, failed, person, people }: WeekInput
   const cover = allOut
     ? {
       title: `This week is ${heads[0]!.kept === 'before' ? 'further back' : 'further ahead'} than the wall keeps`,
-      body: `The wall holds the calendar from ${longDay(held!.kept.from)} to ${longDay(held!.kept.to)}. Tap the week's name to come back to this week.`,
+      body: `The wall holds the calendar from ${keptDay(held!.kept.from)} to ${keptDay(held!.kept.to)}. Tap the week's name to come back to this week.`,
       since: null,
     }
     : health?.none ? {
@@ -598,7 +599,7 @@ export function weekDayCard(day: string, model: WeekModel, data: WallCalendarWee
   if (head.kept !== 'kept') {
     return {
       day, title, today: isToday, sub: 'Not kept on the wall', rows: [],
-      none: `The wall keeps the calendar from ${shortDay(data.kept.from)} to ${shortDay(data.kept.to)}. This day is outside it.`,
+      none: `The wall keeps the calendar from ${keptDay(data.kept.from)} to ${keptDay(data.kept.to)}. This day is outside it.`,
     };
   }
   const zone = data.tz;

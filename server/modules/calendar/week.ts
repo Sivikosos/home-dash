@@ -31,6 +31,7 @@ import { dayOf, shiftDay, tz } from './time.ts';
 import type { CalendarEvent, CalendarFeed } from './types.ts';
 import { eventsBetween, validDay } from './view.ts';
 import { demoCalendarFeeds, isCalendarDemo } from '../../demo/index.ts';
+import { mondayOf } from '../../../shared/week.ts';
 
 export const READY: boolean = true;
 
@@ -49,7 +50,7 @@ export type WallCalendarWeek = {
   today: string;
   now: string;
   tz: string;
-  /** The days the Burrow mirrors (30 back, 60 forward): no event outside them is served. */
+  /** The days the Burrow mirrors (this year and the next, 1 January to 31 December): no event outside them is served. */
   kept: { from: string; to: string };
   /** The Today block's events for these days, place included. */
   events: CalendarEvent[];
@@ -60,14 +61,9 @@ export type WallCalendarWeek = {
   feeds: CalendarFeed[];
 };
 
-/** The Sunday on or before a day: where the family's week begins, as the month's grid does. */
-export function sundayOf(day: string): string {
-  return shiftDay(day, -new Date(Date.parse(`${day}T12:00:00Z`)).getUTCDay());
-}
-
-/** `from` checked as a real day; absent, the Sunday of the family's today. */
+/** `from` checked as a real day; absent, the Monday of the family's today (shared/week.ts). */
 export function wallWeekFrom(value: string | null, today: string): string {
-  if (value === null || value === '') return sundayOf(today);
+  if (value === null || value === '') return mondayOf(today);
   const day = validDay(value, 'from');
   if (day > LAST_FROM) throw badRequest('from is too late for a whole week');
   return day;

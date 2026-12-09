@@ -12,6 +12,7 @@ import { kept } from '../kept.ts';
 import { LONG_DATE, Masthead, plural, SHORT_DATE } from '../ui.tsx';
 import { lockBodyScroll } from '../App.tsx';
 import { Icon } from '../icons.tsx';
+import { WEEK_DAY_NAMES, mondayOf, weekColumn } from '../../../shared/week.ts';
 
 /**
  * THE CALENDAR — the month.
@@ -25,7 +26,8 @@ import { Icon } from '../icons.tsx';
  * Date is needed, so no arithmetic can fall through a DST seam.
  */
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+/** Column heads, Monday first (shared/week.ts: the family's week starts on Monday). */
+const WEEKDAYS = WEEK_DAY_NAMES.map((name) => name.slice(0, 3));
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -65,7 +67,7 @@ export function shiftMonth({ year, month }: MonthCursor, delta: number): MonthCu
 }
 
 /**
- * Sunday-first, whole weeks, four to six rows — never a fixed six, so a month
+ * Monday-first, whole weeks, four to six rows — never a fixed six, so a month
  * that fits in five does not print an empty row. `from`/`to` are what the
  * range call asks the server for, so the grid and the fetch can never disagree.
  */
@@ -75,7 +77,7 @@ export function monthGrid(cursor: MonthCursor): {
   weeks: string[][];
 } {
   const first = new Date(Date.UTC(cursor.year, cursor.month, 1, 12));
-  const lead = first.getUTCDay();
+  const lead = weekColumn(dayKey(first));
   const daysInMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0, 12)).getUTCDate();
   const rows = Math.ceil((lead + daysInMonth) / 7);
   const from = addDays(dayKey(first), -lead);
@@ -87,18 +89,19 @@ export function monthGrid(cursor: MonthCursor): {
   return { from, to: lastWeek[6]!, weeks };
 }
 
-export function sundayOf(day: string): string {
-  return addDays(day, -noonUtc(day).getUTCDay());
+/** The Monday on or before a day: where its week starts (shared/week.ts). */
+export function weekStartOf(day: string): string {
+  return mondayOf(day);
 }
 
-export function weekGrid(sunday: string): { from: string; to: string; days: string[] } {
-  const days = Array.from({ length: 7 }, (_, index) => addDays(sunday, index));
-  return { from: sunday, to: days[6]!, days };
+export function weekGrid(start: string): { from: string; to: string; days: string[] } {
+  const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
+  return { from: start, to: days[6]!, days };
 }
 
-export function weekTitle(sunday: string): string {
-  const first = noonUtc(sunday);
-  const last = noonUtc(addDays(sunday, 6));
+export function weekTitle(start: string): string {
+  const first = noonUtc(start);
+  const last = noonUtc(addDays(start, 6));
   const shortDate = (date: Date) => date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -116,8 +119,8 @@ export function weekTitle(sunday: string): string {
   return `${shortDate(first)} – ${last.getUTCDate()}, ${firstYear}`;
 }
 
-export function shiftWeek(sunday: string, delta: number): string {
-  return addDays(sunday, 7 * delta);
+export function shiftWeek(start: string, delta: number): string {
+  return addDays(start, 7 * delta);
 }
 
 export function fetchWindow(
@@ -470,7 +473,7 @@ export function CalendarView({
   now,
   keeper,
   view = 'month',
-  week = sundayOf(today),
+  week = weekStartOf(today),
   onMonth,
   onView = () => undefined,
   onWeek = () => undefined,
@@ -683,7 +686,7 @@ export function CalendarView({
 export function Calendar({ me, go }: { me: Person; go: (href: string) => void }) {
   const [cursor, setCursor] = useState<MonthCursor>(() => monthOf(todayIn(null)));
   const [view, setView] = useState<CalendarViewMode>(() => readCalendarView());
-  const [week, setWeek] = useState(() => sundayOf(todayIn(null)));
+  const [week, setWeek] = useState(() => weekStartOf(todayIn(null)));
   const [range, setRange] = useState<CalendarRange | null>(() => keptRange(view, cursor, week));
   const [reachable, setReachable] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
@@ -703,7 +706,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
         setReachable(true);
         if (!correctedWeekToHouseTime.current) {
           correctedWeekToHouseTime.current = true;
-          setWeek(sundayOf(todayIn(next.tz)));
+          setWeek(weekStartOf(todayIn(next.tz)));
         }
       })
       .catch((error: unknown) => {
@@ -752,7 +755,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
         if (mode === view) return;
         if (mode === 'week') {
           const firstOfCursor = dayKey(new Date(Date.UTC(cursor.year, cursor.month, 1, 12)));
-          setWeek(sundayOf(isInMonth(today, cursor) ? today : firstOfCursor));
+          setWeek(weekStartOf(isInMonth(today, cursor) ? today : firstOfCursor));
         } else {
           setCursor(monthOf(week));
         }
@@ -765,7 +768,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
         const houseToday = todayIn(range?.tz ?? null);
         setSelected(null);
         if (view === 'month') setCursor(monthOf(houseToday));
-        else setWeek(sundayOf(houseToday));
+        else setWeek(weekStartOf(houseToday));
       }}
       onOpenDay={(day) => setSelected((current) => (current === day ? null : day))}
       onCloseDay={() => setSelected(null)}

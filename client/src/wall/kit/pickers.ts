@@ -5,14 +5,15 @@
  * clock change never moves it; the screen that holds a picker passes the
  * house's today in (`wallToday`), so a picker never reads a clock of its own.
  */
+import { WEEK_DAY_NAMES, mondayOf } from '../../../../shared/week.ts';
 
 // ---------------------------------------------------------------- days
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** The column heads, Sunday first, as the wall's month does. */
-export const WEEK_HEADS = WEEKDAYS.map((name) => name.slice(0, 3).toUpperCase());
+/** The column heads, Monday first, as the wall's month does (shared/week.ts). */
+export const WEEK_HEADS = WEEK_DAY_NAMES.map((name) => name.slice(0, 3).toUpperCase());
 
 /** A page of the day picker is two weeks: fourteen tiles, the mockup's grid. */
 export const DAY_PAGE_DAYS = 14;
@@ -31,8 +32,8 @@ export function dayAfter(day: string, count: number): string {
   return key(at);
 }
 
-/** The Sunday on or before a day: where its week's row starts. */
-export const weekStart = (day: string): string => dayAfter(day, -noon(day).getUTCDay());
+/** The Monday on or before a day: where its week's row starts. */
+export const weekStart = (day: string): string => mondayOf(day);
 
 /** "Saturday 28 November": a day in words, as the event card writes it. */
 export function dayWords(day: string): string {

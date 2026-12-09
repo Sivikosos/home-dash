@@ -135,8 +135,8 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     const body = (await res.json()) as ServerMonth;
     expect(body.month).toBe('2026-11');
     expect(body.today).toBe('2026-11-21');
-    expect(body.grid).toEqual({ from: '2026-11-01', to: '2026-12-05' });
-    expect(body.kept).toEqual({ from: '2026-10-22', to: '2027-01-20' });
+    expect(body.grid).toEqual({ from: '2026-10-26', to: '2026-12-06' });
+    expect(body.kept).toEqual({ from: '2026-01-01', to: '2027-12-31' });
     expect(body.events.map((e) => e.title)).toEqual(['Gingerbread houses']);
     expect(typeof calendar.panelApi).toBe('function');
   });
@@ -160,11 +160,11 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     expect((await month(app, '?month=0000-02')).status).toBe(400);
     expect((await month(app, '?month=0099-12')).status).toBe(400);
     expect((await month(app, '?month=0100-01')).status).toBe(200);
-    // The last month accepted is the last whose grid ends inside year 9999: December 9999's last
-    // Saturday is 1 January 10000, which no YYYY-MM-DD day key can carry.
+    // The last month accepted is the last whose grid ends inside year 9999: December 9999's grid
+    // ends on Sunday 2 January 10000, which no YYYY-MM-DD day key can carry.
     expect((await month(app, '?month=9999-12')).status).toBe(400);
     const last = (await (await month(app, '?month=9999-11')).json()) as ServerMonth;
-    expect(last.grid).toEqual({ from: '9999-10-31', to: '9999-12-04' });
+    expect(last.grid).toEqual({ from: '9999-11-01', to: '9999-12-05' });
     expect((await app.fetch(new Request('http://burrow.local/api/panel/m/calendar/events?from=2026-11-01&to=2026-11-30'))).status).toBe(404);
     expect((await app.fetch(new Request('http://burrow.local/api/panel/m/calendar/month', { method: 'POST' }))).status).toBe(404);
   });
@@ -211,39 +211,40 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     setSystemTime(new Date(NOW));
     const app = freshApp();
     // Rows the mirror would never hold, planted to prove the read does not reach past its window.
-    timed(app, 'old', 'family', 'Long ago', '2026-10-05', 9);
-    timed(app, 'edge', 'family', 'Last kept day', '2027-01-20', 9);
-    timed(app, 'far', 'family', 'Too far ahead', '2027-01-25', 9);
-    timed(app, 'sept', 'family', 'September thing', '2026-09-10', 9);
+    // The mirror is 1 January 2026 to 31 December 2027.
+    timed(app, 'old', 'family', 'Long ago', '2025-12-15', 9);
+    timed(app, 'edge', 'family', 'Last kept day', '2027-12-31', 9);
+    timed(app, 'far', 'family', 'Too far ahead', '2028-01-02', 9);
+    timed(app, 'nov', 'family', 'November thing', '2025-11-10', 9);
 
-    const october = (await (await month(app, '?month=2026-10')).json()) as ServerMonth;
-    expect(october.events.map((e) => e.title)).toEqual([]);
-    const january = (await (await month(app, '?month=2027-01')).json()) as ServerMonth;
-    expect(january.grid).toEqual({ from: '2026-12-27', to: '2027-02-06' });
-    expect(january.events.map((e) => e.title)).toEqual(['Last kept day']);
-    const september = (await (await month(app, '?month=2026-09')).json()) as ServerMonth;
-    expect(september.events).toEqual([]);
-    expect(september.kept).toEqual({ from: '2026-10-22', to: '2027-01-20' });
+    const december = (await (await month(app, '?month=2025-12')).json()) as ServerMonth;
+    expect(december.events.map((e) => e.title)).toEqual([]);
+    // December 2027's grid runs into Sunday 2 January 2028, past the mirror: that day is not served.
+    const last = (await (await month(app, '?month=2027-12')).json()) as ServerMonth;
+    expect(last.grid).toEqual({ from: '2027-11-29', to: '2028-01-02' });
+    expect(last.events.map((e) => e.title)).toEqual(['Last kept day']);
+    const november = (await (await month(app, '?month=2025-11')).json()) as ServerMonth;
+    expect(november.events).toEqual([]);
+    expect(november.kept).toEqual({ from: '2026-01-01', to: '2027-12-31' });
   });
 
   test('route: a month wholly outside the mirror returns no event, its grid\'s leading and trailing days included', async () => {
-    // 1 December 2025: the mirror starts 1 November, the last day of October's grid.
-    setSystemTime(new Date('2025-12-01T18:00:00Z'));
-    const before = freshApp();
-    timed(before, 'first', 'family', 'First kept day', '2025-11-01', 9);
-    const october = (await (await month(before, '?month=2025-10')).json()) as ServerMonth;
-    expect(october.grid.to).toBe('2025-11-01');
-    expect(october.kept.from).toBe('2025-11-01');
-    expect(october.events.map((e) => e.title)).toEqual([]);
-    expect(((await (await month(before, '?month=2025-11')).json()) as ServerMonth).events.map((e) => e.title)).toEqual(['First kept day']);
-    // 2 December 2026: the mirror ends 31 January, the first day of February's grid.
-    setSystemTime(new Date('2026-12-02T18:00:00Z'));
-    const after = freshApp();
-    timed(after, 'last', 'family', 'Last kept day', '2027-01-31', 9);
-    const february = (await (await month(after, '?month=2027-02')).json()) as ServerMonth;
-    expect(february.grid.from).toBe('2027-01-31');
-    expect(february.kept.to).toBe('2027-01-31');
-    expect(february.events.map((e) => e.title)).toEqual([]);
+    // June 2026: the mirror is 1 January 2026 to 31 December 2027.
+    setSystemTime(new Date('2026-06-01T18:00:00Z'));
+    const app = freshApp();
+    // 1 January 2026 is inside December 2025's trailing days (its grid ends Sunday 4 January).
+    timed(app, 'first', 'family', 'First kept day', '2026-01-01', 9);
+    const december = (await (await month(app, '?month=2025-12')).json()) as ServerMonth;
+    expect(december.grid.to).toBe('2026-01-04');
+    expect(december.kept.from).toBe('2026-01-01');
+    expect(december.events.map((e) => e.title)).toEqual([]);
+    expect(((await (await month(app, '?month=2026-01')).json()) as ServerMonth).events.map((e) => e.title)).toEqual(['First kept day']);
+    // 31 December 2027 is inside January 2028's leading days (its grid starts Monday 27 December).
+    timed(app, 'last', 'family', 'Last kept day', '2027-12-31', 9);
+    const january = (await (await month(app, '?month=2028-01')).json()) as ServerMonth;
+    expect(january.grid.from).toBe('2027-12-27');
+    expect(january.kept.to).toBe('2027-12-31');
+    expect(january.events.map((e) => e.title)).toEqual([]);
   });
 
   test('route: reading the month writes nothing, even on a database with no feed rows', async () => {
@@ -303,7 +304,7 @@ function span(id: string, days: string[], title: string, feed: 'family' | 'work'
 function answer(month: string, events: WallMonthEvent[], over: Partial<WallCalendarMonth> = {}): WallCalendarMonth {
   return {
     month, today: '2026-11-21', now: '2026-11-21T20:34:00.000Z', tz: ZONE,
-    grid: { from: '2026-11-01', to: '2026-12-05' }, kept: { from: '2026-10-22', to: '2027-01-20' },
+    grid: { from: '2026-10-26', to: '2026-12-06' }, kept: { from: '2026-10-22', to: '2027-01-20' },
     events, work_label: 'Dad', synced_at: FRESH, stale: false, feeds: feeds(), ...over,
   };
 }
@@ -376,16 +377,16 @@ const PANEL_FOR_DAY = {
 } as unknown as WallPanel;
 const dayDoor = () => renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: PANEL_FOR_DAY, reload: async () => {}, onHome: () => {}, focusPerson: null }));
 
-describe('grid: a month of events in a Sunday-to-Saturday grid (ISC-102)', () => {
-  test('grid: November 2026 is five whole weeks from Sun 1 Nov to Sat 5 Dec, every day of the month once', () => {
+describe('grid: a month of events in a Monday-to-Sunday grid (ISC-102)', () => {
+  test('grid: November 2026 is six whole weeks from Mon 26 Oct to Sun 6 Dec, every day of the month once', () => {
     const m = model(answer('2026-11', NOVEMBER));
     expect(m.title).toBe('November 2026');
-    expect(m.weeks).toHaveLength(5);
+    expect(m.weeks).toHaveLength(6);
     const days = cells(m);
-    expect(days).toHaveLength(35);
-    expect(days[0]!.day).toBe('2026-11-01');
-    expect(days[34]!.day).toBe('2026-12-05');
-    for (const week of m.weeks) expect(week.days.map((cell) => new Date(`${cell.day}T12:00:00Z`).getUTCDay())).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(days).toHaveLength(42);
+    expect(days[0]!.day).toBe('2026-10-26');
+    expect(days[41]!.day).toBe('2026-12-06');
+    for (const week of m.weeks) expect(week.days.map((cell) => new Date(`${cell.day}T12:00:00Z`).getUTCDay())).toEqual([1, 2, 3, 4, 5, 6, 0]);
     expect(days.filter((cell) => cell.inMonth).map((cell) => cell.date)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
   });
 
@@ -396,18 +397,18 @@ describe('grid: a month of events in a Sunday-to-Saturday grid (ISC-102)', () =>
     expect(cell('2026-11-25').chips.map((chip) => chip.title)).toEqual(['Team standup', 'Grocery run']);
     expect(cell('2026-12-01').chips.map((chip) => chip.title)).toEqual(['Piano lessons']);
     expect(cell('2026-11-05').chips).toEqual([]);
-    expect(m.weeks[3]!.bars.map((bar) => [bar.title, bar.from, bar.to])).toEqual([['Thanksgiving', 4, 4], ['Cousins sleepover', 5, 6]]);
+    expect(m.weeks[4]!.bars.map((bar) => [bar.title, bar.from, bar.to])).toEqual([['Thanksgiving', 3, 3], ['Cousins sleepover', 4, 6]]);
     expect(cell('2026-11-26').count).toBe(1);
     // The rendered page carries one tile button per day, each naming its day.
     const html = renderToStaticMarkup(createElement(WallMonth, { model: m, data: answer('2026-11', NOVEMBER), kept: null, failed: false, now: NOW, visible: false }));
-    expect((html.match(/<button type="button" class="wall-month-cell[^"]*" data-month-day="/g) ?? []).length).toBe(35);
+    expect((html.match(/<button type="button" class="wall-month-cell[^"]*" data-month-day="/g) ?? []).length).toBe(42);
   });
 
   test('grid: six-week months get six rows, and a month the read has not answered still draws every day', () => {
-    const january = model(null, { year: 2027, month: 0 });
-    expect(january.weeks).toHaveLength(6);
-    expect(cells(january).filter((c) => c.inMonth)).toHaveLength(31);
-    expect(january.status).toEqual({ warn: false, text: 'Reading January…' });
+    const november = model(null, NOV);
+    expect(november.weeks).toHaveLength(6);
+    expect(cells(november).filter((c) => c.inMonth)).toHaveLength(30);
+    expect(november.status).toEqual({ warn: false, text: 'Reading November…' });
   });
 
   test('grid: the page\'s own day helpers give the phone calendar\'s weeks for every month of four years', () => {
@@ -441,20 +442,20 @@ describe('move: the month before and after, and months outside the mirror (ISC-1
     const september = model(answer('2026-09', []), { year: 2026, month: 8 });
     expect(september.gone).toEqual({
       title: 'September is further back than the wall keeps',
-      body: 'The wall holds the calendar from 22 October to 20 January. Tap the month\'s name to come back to November.',
+      body: 'The wall holds the calendar from 22 October 2026 to 20 January 2027. Tap the month\'s name to come back to November.',
     });
     expect(cells(september).every((c) => c.chips.length === 0)).toBe(true);
     expect(model(null, { year: 2027, month: 1 }).gone?.title).toBe('February is further ahead than the wall keeps');
   });
 
   test('move: a month half outside the mirror marks the days it does not keep, and says where the cut is', () => {
-    const october = model(answer('2026-10', [], { grid: { from: '2026-09-27', to: '2026-10-31' } }), { year: 2026, month: 9 });
+    const october = model(answer('2026-10', [], { grid: { from: '2026-09-28', to: '2026-11-01' } }), { year: 2026, month: 9 });
     expect(cells(october).find((c) => c.day === '2026-10-21')!.kept).toBe('before');
     expect(cells(october).find((c) => c.day === '2026-10-22')!.kept).toBe('kept');
     expect(october.gone).toBeNull();
-    expect(october.status).toEqual({ warn: true, text: 'Before 22 October is not kept on the wall' });
-    const january = model(answer('2027-01', [], { grid: { from: '2026-12-27', to: '2027-02-06' } }), { year: 2027, month: 0 });
-    expect(january.status).toEqual({ warn: true, text: 'After 20 January is not on the wall yet' });
+    expect(october.status).toEqual({ warn: true, text: 'Before 22 October 2026 is not kept on the wall' });
+    const january = model(answer('2027-01', [], { grid: { from: '2026-12-28', to: '2027-01-31' } }), { year: 2027, month: 0 });
+    expect(january.status).toEqual({ warn: true, text: 'After 20 January 2027 is not on the wall yet' });
     expect(cells(january).find((c) => c.day === '2027-01-21')!.kept).toBe('after');
   });
 
@@ -485,7 +486,7 @@ describe('day: a tap opens the day large and one tap closes it (ISC-105)', () =>
 
   test('day: an empty day, a day outside the mirror and a day under a stale calendar say which they are', () => {
     expect(dayCard('2026-11-12', answer('2026-11', NOVEMBER), null, NOW, false).none).toBe('Nothing on the calendar this day.');
-    expect(dayCard('2026-09-12', answer('2026-11', NOVEMBER), null, NOW, false).none).toBe('The wall keeps the calendar from 22 October to 20 January. This day is outside it.');
+    expect(dayCard('2026-09-12', answer('2026-11', NOVEMBER), null, NOW, false).none).toBe('The wall keeps the calendar from 22 October 2026 to 20 January 2027. This day is outside it.');
     expect(dayCard('2026-11-12', answer('2026-11', NOVEMBER, { feeds: feeds('connected', true), stale: true }), null, NOW, false).none)
       .toBe('Not sure what is on: family calendar last checked 8:40 AM · Dad · work calendar last checked 8:40 AM.');
   });
@@ -730,7 +731,7 @@ describe('marks: today, the past, several days and the two calendars, never by c
 
   test('marks: today carries the word TODAY and a filled circle, its weekday is underlined, and its label says today', () => {
     expect(cells(m).find((c) => c.today)!.day).toBe('2026-11-21');
-    expect(m.todayColumn).toBe(6);
+    expect(m.todayColumn).toBe(5);
     expect(html).toContain('<i class="wall-month-today-word">TODAY</i>');
     expect(html).toContain('aria-label="Saturday 21 November, today: 3 things"');
     expect(html).toContain('<span class="is-now">SAT</span>');
@@ -792,9 +793,9 @@ describe('marks: today, the past, several days and the two calendars, never by c
 
   test('marks: a several-day event across a week break is two bars, the second with an arrow in and no range', () => {
     const december = model(answer('2026-12', [span('x', ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'], 'Cousins visit')],
-      { grid: { from: '2026-11-29', to: '2027-01-02' } }), { year: 2026, month: 11 });
+      { grid: { from: '2026-11-30', to: '2027-01-03' } }), { year: 2026, month: 11 });
     expect(december.weeks.flatMap((w) => w.bars).map((b) => [b.from, b.to, b.startsHere, b.endsHere, b.range]))
-      .toEqual([[5, 6, true, false, 'Fri–Mon'], [0, 1, false, true, null]]);
+      .toEqual([[4, 6, true, false, 'Fri–Mon'], [0, 0, false, true, null]]);
     const markup = renderToStaticMarkup(createElement(WallMonth, { model: december, data: null, kept: null, failed: false, now: NOW, visible: false }));
     expect(markup).toContain('wall-month-bar is-family runs-on');
     expect(markup).toContain('wall-month-bar is-family runs-in');
@@ -812,7 +813,7 @@ describe('marks: today, the past, several days and the two calendars, never by c
       span('a2', ['2026-11-01', '2026-11-02'], 'Second'),
       span('trip', days, 'Grandma trip'),
     ]));
-    expect(crowded.weeks[0]!.days[1]!.chips.find((c) => c.title === 'Grandma trip')).toMatchObject({ time: 'All day', dates: '2–11 Nov' });
+    expect(crowded.weeks[1]!.days[0]!.chips.find((c) => c.title === 'Grandma trip')).toMatchObject({ time: 'All day', dates: '2–11 Nov' });
     const singleLong = model(answer('2026-11', [span('trip', days, 'Grandma trip')]));
     const capped = capLanes(singleLong.weeks[1]!, 0);
     expect(capped.days[0]!.chips.find((c) => c.title === 'Grandma trip')).toMatchObject({ time: 'All day', dates: '2–11 Nov' });
@@ -851,10 +852,10 @@ describe('marks: today, the past, several days and the two calendars, never by c
     const busy = model(answer('2026-11', [
       span('p', ['2026-11-23', '2026-11-24', '2026-11-25'], 'One'), span('q', ['2026-11-23', '2026-11-24'], 'Two'), span('r', ['2026-11-24'], 'Three'),
     ]));
-    const week = busy.weeks[3]!;
+    const week = busy.weeks[4]!;
     expect(week.lanes).toBe(2);
     expect(week.bars.map((b) => b.title)).toEqual(['One', 'Two']);
-    expect(week.days[2]!.chips.map((c) => [c.time, c.title])).toEqual([['All day', 'Three']]);
+    expect(week.days[1]!.chips.map((c) => [c.time, c.title])).toEqual([['All day', 'Three']]);
   });
 });
 
@@ -881,13 +882,13 @@ describe('fit: what a tile lists is measured, then "+N more" (ISC-103)', () => {
   });
 
   test('fit: all-day bars keep to one line in their lane, so no week grows past its own, and every event of a day is drawn or counted', () => {
-    // Six weeks, and one day with two long all-day events and a timed one.
+    // Five weeks, and one day with two long all-day events and a timed one.
     const long = 'Grandparents drive up from the coast for the long weekend and stay over';
     const january = model(answer('2027-01', [
       span('l1', ['2027-01-14'], long), span('l2', ['2027-01-14'], `${long} again`, 'work'),
       ev('l3', '2027-01-14', '17:00', 'Piano lessons'),
-    ], { grid: { from: '2026-12-27', to: '2027-02-06' } }), { year: 2027, month: 0 });
-    expect(january.weeks).toHaveLength(6);
+    ], { grid: { from: '2026-12-28', to: '2027-01-31' } }), { year: 2027, month: 0 });
+    expect(january.weeks).toHaveLength(5);
     const week = january.weeks.find((w) => w.days.some((c) => c.day === '2027-01-14'))!;
     const cell = week.days.find((c) => c.day === '2027-01-14')!;
     expect(cell.count).toBe(3);
@@ -902,7 +903,7 @@ describe('fit: what a tile lists is measured, then "+N more" (ISC-103)', () => {
     expect(rule).toContain('overflow: clip;');
     expect(rule).toContain('text-overflow: ellipsis;');
     expect(rule).not.toContain('overflow-wrap');
-    expect(dayCard('2027-01-14', answer('2027-01', [span('l1', ['2027-01-14'], long)], { grid: { from: '2026-12-27', to: '2027-02-06' } }), null, NOW, false).rows[0]!.title).toBe(long);
+    expect(dayCard('2027-01-14', answer('2027-01', [span('l1', ['2027-01-14'], long)], { grid: { from: '2026-12-28', to: '2027-01-31' } }), null, NOW, false).rows[0]!.title).toBe(long);
   });
 
   test('fit: a week whose all-day bars leave a day no room for its count gives up its lowest lane, and the bars it gives up become lines', () => {
@@ -922,7 +923,7 @@ describe('fit: what a tile lists is measured, then "+N more" (ISC-103)', () => {
     const january = model(answer('2027-01', [
       span('l1', ['2027-01-14'], long), span('l2', ['2027-01-13', '2027-01-14', '2027-01-15'], `${long} again`, 'work'),
       ev('l3', '2027-01-14', '17:00', 'Piano lessons'),
-    ], { grid: { from: '2026-12-27', to: '2027-02-06' } }), { year: 2027, month: 0 });
+    ], { grid: { from: '2026-12-28', to: '2027-01-31' } }), { year: 2027, month: 0 });
     const week = january.weeks.find((w) => w.days.some((c) => c.day === '2027-01-14'))!;
     expect(week.lanes).toBe(2);
     const drawnOrCounted = (w: typeof week) => {
@@ -947,7 +948,7 @@ describe('fit: what a tile lists is measured, then "+N more" (ISC-103)', () => {
     expect(capLanes(week, 2)).toBe(week);
     // The page measures each week by its own key.
     const html = renderToStaticMarkup(createElement(WallMonth, { model: january, data: null, kept: null, failed: false, now: NOW, visible: false }));
-    expect(html).toContain('data-month-week="2027-01-10"');
+    expect(html).toContain('data-month-week="2027-01-11"');
   });
 });
 
@@ -965,7 +966,7 @@ describe('state: a calendar the wall cannot vouch for says so, never an empty mo
     expect(stale.blind).toBeNull();
     const fresh = model(answer('2026-11', NOVEMBER));
     expect(fresh.status).toEqual({ warn: false, text: 'Both calendars up to date · 2:31 PM' });
-    expect(fresh.weeks[1]!.quiet).toBe(true);
+    expect(fresh.weeks[2]!.quiet).toBe(true);
     expect(fresh.quietWords).toBe('A quiet week: nothing on the calendar');
     expect(calendarHealth(feeds('disconnected'), ZONE).notices).toEqual(['Family calendar is not connected', 'Dad · work calendar is not connected']);
   });
@@ -975,7 +976,7 @@ describe('state: a calendar the wall cannot vouch for says so, never an empty mo
     const fresh = answer('2026-11', NOVEMBER);
     const lost = model(fresh, NOV, true);
     expect(lost.status.text).toStartWith('Lost the house');
-    expect(lost.weeks[1]!.quiet).toBe(true);
+    expect(lost.weeks[2]!.quiet).toBe(true);
     expect(lost.quietWords).toBe('Not sure about this week: the wall cannot tell what is on');
     const lostDay = dayCard('2026-11-12', fresh, null, NOW, true);
     expect([lostDay.sub, lostDay.none]).toEqual(['Not sure what is on · already past', 'Not sure what is on: the wall lost the house.']);
@@ -1227,7 +1228,7 @@ test('window: a month held from an earlier read never outranks the newest window
   // October was read while 22 October was still inside the mirror. A later read, of another month, moved the window on a day.
   const OCT = { year: 2026, month: 9 };
   const held = answer('2026-10', [ev('old', '2026-10-22', '10:00', 'Dentist')], {
-    grid: { from: '2026-09-27', to: '2026-10-31' }, kept: { from: '2026-10-22', to: '2027-01-20' },
+    grid: { from: '2026-09-28', to: '2026-11-01' }, kept: { from: '2026-10-22', to: '2027-01-20' },
   });
   const newest = { from: '2026-10-23', to: '2027-01-21' };
   const cellOf = (kept: typeof newest | null) => buildMonth({ cursor: OCT, data: held, kept, now: NOW, failed: false })
@@ -1247,7 +1248,7 @@ test('window: a day inside the newest window but past what the held month\'s own
   // window on to 22 January. Back on January, its own refresh not yet answered: the 22nd is one the wall has not read.
   const JAN = { year: 2027, month: 0 };
   const afterMidnight = Date.parse('2026-11-23T08:00:00Z');
-  const grid = { from: '2026-12-27', to: '2027-02-06' };
+  const grid = { from: '2026-12-28', to: '2027-01-31' };
   const held = answer('2027-01', [ev('dr', '2027-01-21', '09:00', 'Dentist')], { today: '2026-11-22', grid, kept: { from: '2026-10-23', to: '2027-01-21' } });
   const newest = { from: '2026-10-24', to: '2027-01-22' };
   const build = (data: WallCalendarMonth, failed = false) => buildMonth({ cursor: JAN, data, kept: newest, now: afterMidnight, failed });

@@ -4,7 +4,7 @@ Welcome! When you open **Claude Code**, **OpenAI Codex**, **Cursor**, or **Antig
 
 The Burrow is a local-first, self-hosted family command center and 1920×1080 kitchen wall dashboard built with **Bun + TypeScript**, **React + Vite**, and **SQLite (`bun:sqlite`)**. It runs on any computer, NAS, Docker host, VM, or Raspberry Pi and opens on any iPad, tablet, browser, or touchscreen monitor.
 
-Follow the six sections below whenever you customize this repository for a family, draw their house floorplan, swap integrations, or build new modules.
+Follow the seven sections below whenever you customize this repository for a family, draw their house floorplan, swap integrations, or build new modules.
 
 ---
 
@@ -16,9 +16,10 @@ The one load-bearing idea across the entire database is: **shared household cont
 - **Tasks & Household Coins (`tasks`)**: task definitions (`tasks_tasks`) and chore zones are shared across the household, while task completion marks (`tasks_events`) and the coin ledger (`tasks_koin`) are append-only per person. Coin rows are immutable (enforced by SQLite triggers); a child's balance is always `SUM(amount)` over their `tasks_koin` rows, never a mutable column.
 - **The Owlery (`owlery`)**: `owlery_letters` and the kitchen wall's finger-drawn Note Board (`owlery_note_sheets`) are shared household surfaces with per-recipient mail delivery.
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).
-- **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
+- **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns. **Weeks start on Monday** everywhere (phone month/week, wall month/week, the wall's day picker, the server's month grid and week route): use `shared/week.ts` (`mondayOf`, `weekColumn`, `WEEK_DAY_NAMES`) and never `getUTCDay()` as a column. Weekday-name lookups indexed by `getUTCDay()` (e.g. "Saturday 28 November") are fine. Admin weekly stats (`server/admin.ts`) are separate and unchanged. **The mirror holds this whole year and the next** (1 January this year to 31 December next year, house zone; `syncWindow` / `WINDOW_YEARS_AHEAD` in `server/modules/calendar/sync.ts`): every wall read is cut to it, and wall text always names the edges with their year (`keptDay`).
 - **Pensieve & The Daily Burrow (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the Harry Potter–style moving-photo front page (`The Daily Burrow`).
 - **Music (`music`)**: shared household favorites (`music_hearts`) and per-person default speakers (`music_home_speakers`).
+- **The Watch (`client/src/wall/watch/`)**: the Weasley-style "where is everyone" clock on the idle front page. It stores nothing: it is derived from the calendar mirror on every read (see § 7).
 
 ### Configurable Family Profile & Zero-Key Demo Mode
 
@@ -132,3 +133,41 @@ bun test
 # 5. Verify durable export and restore-drill parity across all SQLite tables:
 bun run seed && bun run export && bun run restore-drill && bun run roundtrip
 ```
+
+---
+
+## 7. The Watch — the "where is everyone" clock
+
+The idle front page (`/idle`, and the wall after five quiet minutes) shows **The Watch**: a Harry Potter–style clock that tells the time *and* points one spoon-shaped hand at every family member's current whereabouts: the hand's spire points at the place, and the person's face sits in the spoon's bowl at the opposite end. All its logic lives in one client module, `client/src/wall/watch/`; nothing is stored in SQLite.
+
+### Module layout
+
+| File | Responsibility |
+|---|---|
+| `places.ts` | **The only place to change the dial**: the nine fixed places, their hours and keyword patterns, the three dynamic hours, the match precedence and the commute/look-ahead timings. |
+| `classify.ts` | One calendar event → a fixed place, a dynamic label, or nowhere. |
+| `slots.ts` | Picks the three dynamic places and keeps each on its hour across reads. |
+| `whereabouts.ts` | `watchState()` — the dial's twelve places and everyone's current place. The one function the component draws from. |
+| `geometry.ts` | Artwork measurements (bowl ovals, label ring), hand fan-out, clock angles in the house zone, label arcs. |
+| `Watch.tsx` / `watch.css` | The presentational component (no touch targets), used by `client/src/wall/front/FrontPageView.tsx`. |
+| `server/modules/calendar/watch.ts` | Server lane: adds `blocks.calendar.watch` to the wall panel — every event from now through the next 14 days (`WATCH_DAYS`, mirrored by `LOOKAHEAD_DAYS`) that is not over, soonest first, max 80. Demo events are merged in memory like every other calendar read. |
+| `test/watch.test.ts` | Covers the dial layout, classification, labels, slots, whereabouts and geometry. |
+
+### The dial (12 hour positions)
+
+- **Most-used places as far apart as possible**: Home **12**, Work **4**, School **8**.
+- **Three dynamic places, also as far apart as possible**: hours **1**, **5**, **9**.
+- **Remaining fixed places**: Commute **2** (between Home and Work), Doctors **3**, Away **6** (opposite Home), Friends **7**, Family **10**, Sports **11**.
+
+### The rules
+
+1. **Whose event**: the people its title names (`people/match.ts`, same as the rest of the wall); a `work`-feed event belongs to the work feed's person; an event that names no one belongs to the whole family.
+2. **Which place** (`classify.ts`): the title's keywords first, then **"the title is only a visit to someone outside the family" → Friends** (`onlyAboutSomeoneElse`: once family names are removed, only another person's name is left — `"Eli's"`, `"At Eli's"`, `"Maya at Eli's"`, `"Bei Eli"`, `"Leo zu Jonas"`), then the location's keywords (precedence in `MATCH_ORDER`: doctors → sports → school → work → family → friends → away → commute → home), then "the location contains the house name" → Home. A `work`-feed event is always Work unless its title says Doctors, Away or Commute. Keywords are English + German; `word()` matches whole words, `stem()` also matches at either end of a German compound (Kinder**arzt**, **Grundschule**).
+3. **Dynamic places** (`slots.ts`): look at every family member's upcoming events, drop those a fixed place covers and all-day events, then give hours 1 → 5 → 9 to the **next three distinct places**, soonest first, labelled from the title with **every** name removed — family members' names and anyone else's possessive name — so a name never appears on the dial (`"Maya's Piano Lesson"` → `Piano`, `"Nora's Art Club"` → `Art Club`, `"Eli's Library Story Time"` → `Library`; max 11 characters, whole words; never a fixed place's name). A name with an activity is that activity; a name with nothing else is a visit (rule 2). Outside names are recognised by an English possessive (`'s`, `’s`, `'`) or by `at/bei/zu/visit` + one capitalised name at the end; a German possessive without an apostrophe (`"Noras Kunst"`) is only caught for family names. A place already on the dial keeps its hour; only freed hours take new places. Unused dynamic hours show a small dot.
+4. **Where a person is now** (`whereabouts.ts`), first match wins: inside a timed event → its place (a dynamic place without an hour falls back to Away) · inside an all-day event that fits a fixed place (e.g. a trip) → that place · up to 30 min before / 15 min after a timed event away from home → Commute · otherwise → Home. All-day events that fit no fixed place (birthdays, "Taco Night") never move a hand.
+5. **Drawing**: people at the same place fan out 7° apart and take hand sizes large → medium → small in family order, so their faces stack outward; longer hands are drawn under shorter ones. Faces are the parent-picked `WallPerson.face` crops (never Pensieve memories), falling back to the initial. Time hands (hour, minute, second) read `HOUSE_TZ`. Hands sweep with a transform transition only.
+
+### Artwork
+
+Source PNGs live in `var/aligned/` (1600 × 1600, transparent, every pivot at the exact centre). They are served as 1200 × 1200 WebP from `client/public/wall/watch/` (`dial`; `hand-hour|minute` = `zeiger_skinny_klein|gross`, `hand-second` = `zeiger_uhr_gross`; `person-large|medium|small` = `zeiger_foto_gross|mittel|klein`), so every layer is stacked full-size and rotated about its centre. If the art is re-exported, regenerate the WebPs at the same size and re-measure the bowl ovals in `geometry.ts` (`PERSON_HANDS[*].bowl`, art units of the 1600 source). The dial's fixed inks are the `--watch-*` tokens in `design/tokens.css`.
+

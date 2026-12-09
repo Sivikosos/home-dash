@@ -197,26 +197,27 @@ describe('the number pad, as drawn', () => {
 // ---------------------------------------------------------------- the day picker
 
 describe('the day picker shows two weeks from this one (ISC-61, ISC-119)', () => {
-  test('from a Wednesday: Sunday first, the days gone by shut and saying so, today and tomorrow in words', () => {
+  test('from a Wednesday: Monday first, the days gone by shut and saying so, today and tomorrow in words', () => {
     const page = dayPage('2026-11-25', 0);
-    expect(page.tiles.map((tile) => tile.day)[0]).toBe('2026-11-22');
+    expect(page.tiles.map((tile) => tile.day)[0]).toBe('2026-11-23');
     expect(page.tiles).toHaveLength(14);
-    expect(page.tiles.slice(0, 3).map((tile) => tile.shut)).toEqual(['past', 'past', 'past']);
-    expect(page.tiles[3]).toMatchObject({ day: '2026-11-25', top: 'TODAY', shut: null, words: 'Today, Wednesday 25 November' });
-    expect(page.tiles[4]).toMatchObject({ top: 'TOMORROW', words: 'Tomorrow, Thursday 26 November' });
+    expect(page.tiles.slice(0, 2).map((tile) => tile.shut)).toEqual(['past', 'past']);
+    expect(page.tiles[2]).toMatchObject({ day: '2026-11-25', top: 'TODAY', shut: null, words: 'Today, Wednesday 25 November' });
+    expect(page.tiles[3]).toMatchObject({ top: 'TOMORROW', words: 'Tomorrow, Thursday 26 November' });
     expect(page.tiles[0]!.top).toBe('NOV');
-    expect(page.tiles[9]).toMatchObject({ day: '2026-12-01', top: 'DEC' });
-    expect(page.range).toBe('22 November to 5 December');
+    expect(page.tiles[8]).toMatchObject({ day: '2026-12-01', top: 'DEC' });
+    expect(page.range).toBe('23 November to 6 December');
     expect([page.earlier, page.later]).toEqual([false, true]);
   });
 
   test('Later and Earlier move by two weeks, and a page holding the chosen day opens on it', () => {
-    expect(dayPage('2026-11-25', 1).range).toBe('6 December to 19 December');
+    expect(dayPage('2026-11-25', 1).range).toBe('7 December to 20 December');
     expect(dayPage('2026-11-25', 1).earlier).toBe(true);
-    expect(pageOf('2026-11-25', '2026-12-05')).toBe(0);
-    expect(pageOf('2026-11-25', '2026-12-06')).toBe(1);
+    expect(pageOf('2026-11-25', '2026-12-06')).toBe(0);
+    expect(pageOf('2026-11-25', '2026-12-07')).toBe(1);
     expect(pageOf('2026-11-25', '2026-11-01')).toBe(0);
-    expect(weekStart('2026-11-22')).toBe('2026-11-22');
+    expect(weekStart('2026-11-23')).toBe('2026-11-23');
+    expect(weekStart('2026-11-22')).toBe('2026-11-16'); // a Sunday ends its week
   });
 
   test('a last day shuts the tiles after it, ends Later there, and holds a page asked past it', () => {
@@ -248,9 +249,9 @@ describe('the day picker, as drawn', () => {
 
   test('a day gone by is shut and says "past"; what the holder says about a day shows on its tile', () => {
     const html = days({ about: (day) => (day === '2026-11-26' ? { words: 'Thanksgiving', foot: createElement('em', null, '52 high') } : { words: '1 thing on' }) });
-    expect(html).toMatch(/data-day="2026-11-22"[^>]*disabled=""[^>]*>.*?<span class="wall-kit-day-words">past<\/span>/);
+    expect(html).toMatch(/data-day="2026-11-23"[^>]*disabled=""[^>]*>.*?<span class="wall-kit-day-words">past<\/span>/);
     expect(html).toMatch(/data-day="2026-11-26"[^>]*>.*?Thanksgiving<\/span><span class="wall-kit-day-foot"><em>52 high<\/em>/);
-    expect(count(html, /1 thing on/g)).toBe(10);
+    expect(count(html, /1 thing on/g)).toBe(11);
     expect(html).toContain('TODAY</small>');
   });
 

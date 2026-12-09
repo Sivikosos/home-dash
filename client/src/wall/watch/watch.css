@@ -1,0 +1,53 @@
+/* The Watch (Watch.tsx): a stack of square, centre-aligned artwork layers, each turned about
+   its middle. Motion is transform only; no colour moves. Nothing on the dial is touchable. */
+
+.watch {
+  width: 100%; height: 100%; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  container-type: size;
+}
+
+/* The dial alone, as large as the card allows: everything it says is on the dial itself. */
+.watch-dial {
+  position: relative; flex: 0 0 auto;
+  width: min(100cqh, 100cqw); aspect-ratio: 1 / 1;
+  pointer-events: none; user-select: none;
+}
+.watch-layer {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform-origin: 50% 50%;
+}
+.watch-art { display: block; object-fit: contain; }
+.watch-time { filter: drop-shadow(2px 3px 2px var(--watch-shade)); }
+/* The second hand: one turn a minute in 60 ticks, by CSS only (Watch.tsx sets the start). */
+.watch-second { animation: watch-second-turn 60s steps(60, end) infinite; }
+@keyframes watch-second-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* Place names along the parchment ring (geometry.ts, labelArc). */
+.watch-labels { overflow: visible; }
+.watch-label {
+  fill: var(--watch-ink); font-family: var(--wall-serif); font-weight: 700;
+}
+.watch-open { fill: var(--watch-ink-soft); }
+
+/* A person's hand: turns to their place, slowly, like the clock is thinking about it. */
+.watch-person {
+  filter: drop-shadow(3px 4px 3px var(--watch-shade));
+  transition: transform 1.6s var(--ease-in-out);
+}
+.watch-bowl {
+  position: absolute; border-radius: 50%; overflow: hidden;
+  background: var(--watch-bowl);
+  box-shadow: inset 0 0 6px var(--watch-shade);
+}
+.watch-face {
+  position: absolute; top: 0; left: 50%; height: 100%;
+  translate: -50% 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 1.6s var(--ease-in-out);
+}
+.watch-face-pic { width: 100%; height: 100%; object-fit: cover; display: block; }
+.watch-face-letter {
+  color: var(--watch-bowl-ink); font-family: var(--wall-serif); font-weight: 700;
+  font-size: 20px; line-height: 1;
+}

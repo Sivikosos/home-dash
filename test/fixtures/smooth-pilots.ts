@@ -1,13 +1,13 @@
 /** Invented answers for every address the three pilots read (test/smooth-seed-adapters.test.ts). No family data. */
 import type { Person } from '../../client/src/api.ts';
-import { fetchWindow, monthOf, sundayOf, todayIn } from '../../client/src/screens/Calendar.tsx';
+import { fetchWindow, monthOf, weekStartOf, todayIn } from '../../client/src/screens/Calendar.tsx';
 
 export const PILOT_ME: Person = { id: 'person-a', name: 'Synthetic Reader', username: 'synthetic', glyph: '✦', role: 'member', auth_kind: 'password' } as Person;
 
 export function pilotAnswers(): Record<string, unknown> {
   const today = todayIn(null);
-  const month = fetchWindow('month', monthOf(today), sundayOf(today));
-  const week = fetchWindow('week', monthOf(today), sundayOf(today));
+  const month = fetchWindow('month', monthOf(today), weekStartOf(today));
+  const week = fetchWindow('week', monthOf(today), weekStartOf(today));
   const event = { id: 'family:e1', feed: 'family', title: 'Synthetic picnic', location: null, all_day: true, start: null, end: null,
     start_date: today, end_date: today, days: [today], start_label: null, end_label: null };
   const feed = { id: 'family', label: 'Family', person: null, state: 'connected', account_email: null, last_synced_at: null, last_error: null, stale: false };

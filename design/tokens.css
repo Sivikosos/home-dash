@@ -138,6 +138,14 @@
      parchment paints its own background); --map-ink also letters the room names. */
   --map-ink:      #3a2213;                 /* walls, doors, stairs, the ribbons and the names */
   --map-ink-fine: #6a4528;                 /* furniture and fine detail; decoration, never text */
+
+  /* The Watch (client/src/wall/watch): the dial is painted artwork, the same in every look, so
+     its inks are fixed too. --watch-ink letters the place names on the parchment ring. */
+  --watch-ink:      #2e1d09;               /* place names on the dial's parchment */
+  --watch-ink-soft: #7a5a2a;               /* an open dynamic hour's dot; decoration, never text */
+  --watch-bowl:     #3b2a12;               /* behind a face that has no photo */
+  --watch-bowl-ink: #f3e2b0;               /* that face's initial */
+  --watch-shade:    rgba(0,0,0,.45);       /* the hands' cast shadow */
 }
 
 /* ---------------- BASE ---------------- */

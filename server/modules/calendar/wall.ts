@@ -13,7 +13,7 @@
  *   - feeds, `synced_at`, `stale` and `work_label` are built exactly as the
  *     Today block builds them, for the same viewer the wall is (`''`);
  *   - only days the Burrow mirrors are asked of the database: the month's grid
- *     is cut to the sync window (30 days back, 60 forward), and a month wholly
+ *     is cut to the sync window (this year and the next), and a month wholly
  *     outside it is answered with no events at all.
  *
  * It writes nothing. Unlike `rangeView` it never calls `ensureFeeds`: a missing
@@ -35,13 +35,14 @@ import { dayOf, shiftDay, tz } from './time.ts';
 import type { CalendarEvent, WallCalendarMonth, WallMonthEvent } from './types.ts';
 import { eventsBetween } from './view.ts';
 import { demoCalendarFeeds, isCalendarDemo } from '../../demo/index.ts';
+import { weekColumn } from '../../../shared/week.ts';
 
 /** The wall's viewer, as `server/app.ts` names it when it builds `/api/panel`. */
 const WALL_VIEWER = '';
 
 /**
  * No year 0000 to 0099: Date.UTC reads those as 1900 to 1999, so the grid would be another year's.
- * No 9999-12: its grid ends on Saturday 1 January 10000, which no YYYY-MM-DD day key can carry.
+ * No 9999-12: its grid ends in January 10000, which no YYYY-MM-DD day key can carry.
  */
 const MONTH_KEY = /^(?!00)(?!9999-12)(\d{4})-(0[1-9]|1[0-2])$/;
 
@@ -52,11 +53,11 @@ export function wallMonthKey(value: string | null, today: string): string {
   return value;
 }
 
-/** Sunday on or before the 1st through Saturday on or after the last: four to six whole weeks. */
+/** Monday on or before the 1st through Sunday on or after the last: four to six whole weeks (shared/week.ts). */
 export function wallMonthGrid(month: string): { from: string; to: string } {
   const [year, index] = month.split('-').map(Number) as [number, number];
   const first = `${month}-01`;
-  const lead = new Date(Date.UTC(year, index - 1, 1, 12)).getUTCDay();
+  const lead = weekColumn(first);
   const length = new Date(Date.UTC(year, index, 0, 12)).getUTCDate();
   const rows = Math.ceil((lead + length) / 7);
   const from = shiftDay(first, -lead);

@@ -1,7 +1,7 @@
 /**
  * The wall's day picker (run ISA wall-kit ISC-61, ISC-119;
  * approved mockup beats-5-add-event, the "Day" step): two weeks of cream tiles,
- * Sunday first, each 246 px tall with its date at 64 px, plus Today and
+ * Monday first, each 246 px tall with its date at 64 px, plus Today and
  * Tomorrow, and Earlier and Later by two weeks. A tile shows what its holder
  * says about the day (`about`: "3 things on", a forecast mark), so the picker
  * itself reads nothing.

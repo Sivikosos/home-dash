@@ -1,7 +1,7 @@
 /**
  * The Daily Burrow as drawn — dashboard layout (approved mockup var/mockup-idle.html).
  * A layer over the home board. Header across the full width, then two columns:
- * left (44%) — watch placeholder (rows 1-2) + countdown (row 3);
+ * left (44%) — the Watch (rows 1-2, client/src/wall/watch) + countdown (row 3);
  * right (56%) — memory/photo (row 1) + day ahead (row 2) + chore tracker (row 3).
  * FrontPage.tsx holds the state and hands it in; this is a pure function of its props.
  */
@@ -21,6 +21,7 @@ import type { KitLists } from '../kit/kit.ts';
 import type { TimerFront } from '../timers/Timers.tsx';
 import { useFrontTimersRunning } from './timers-read.ts';
 import { LeadPhoto, type LeadEntry } from './LeadPhoto.tsx';
+import { Watch } from '../watch/Watch.tsx';
 import {
   agoWords, aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontEdition,
   heardAt, leadCaption, leadHeadline,
@@ -40,23 +41,6 @@ export type FrontPageViewProps = {
   kit?: KitLists;
   onWeatherClick?: () => void;
 };
-
-// ---- tick marks and numerals for the watch clock face (computed once) ----
-const CLOCK_TICKS = Array.from({ length: 60 }, (_, i) => {
-  const major = i % 5 === 0;
-  const rad = (i * 6) * Math.PI / 180;
-  const r1 = major ? 155 : 162;
-  return {
-    key: i, x1: 250 + r1 * Math.sin(rad), y1: 250 - r1 * Math.cos(rad),
-    x2: 250 + 169 * Math.sin(rad), y2: 250 - 169 * Math.cos(rad),
-    stroke: major ? '#5c4018' : '#8a652d', strokeWidth: major ? 2 : 1,
-  };
-});
-const CLOCK_NUMERALS = Array.from({ length: 12 }, (_, i) => {
-  const n = i + 1;
-  const rad = n * 30 * Math.PI / 180;
-  return { key: n, x: 250 + 139 * Math.sin(rad), y: 250 - 139 * Math.cos(rad) };
-});
 
 const COUNT_DATE_FMT = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -234,9 +218,9 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
 
         {/* ── Header ── */}
         <header className="wf-header">
-          <div className="wf-hdr-icon" aria-hidden="true">
-            <KitPicture place="root" name="icon" on="ground" size={36} kit={kit} />
-          </div>
+          {/* The family crest (var/Crest_undetailed.jpeg, cut from its background into public/wall/front/crest.webp),
+              drawn by CSS: the lead photo stays the one picture element on the page. */}
+          <div className="wf-hdr-icon wf-hdr-crest" aria-hidden="true" />
           <div className="wf-hdr-brand">
             <div className="wf-hdr-name">{houseName}</div>
           </div>
@@ -264,65 +248,15 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
         {/* ── Main grid ── */}
         <main className="wf-main">
 
-          {/* Watch — col 1, rows 1–2 */}
+          {/* Watch — col 1, rows 1–2: the time, and where everyone is (client/src/wall/watch) */}
           <div className="wf-card wf-watch">
-            <div className="wf-watch-top">
-              <span className="wf-kicker-gold">The Watch</span>
-              <span className="wf-watch-coming">Coming Soon · Where is everyone?</span>
-            </div>
-            <div className="wf-watch-clock">
-              <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg" aria-label="The Watch — coming soon" role="img">
-                <defs>
-                  <radialGradient id="wf-dialFace" cx="50%" cy="45%" r="55%">
-                    <stop offset="0%" stopColor="#f7ebd2" />
-                    <stop offset="68%" stopColor="#e5cfa4" />
-                    <stop offset="100%" stopColor="#c4a66e" />
-                  </radialGradient>
-                  <linearGradient id="wf-brassRim" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#f6d893" />
-                    <stop offset="45%" stopColor="#b98a3e" />
-                    <stop offset="100%" stopColor="#6e4b19" />
-                  </linearGradient>
-                </defs>
-                <circle cx="250" cy="250" r="242" fill="#181411" stroke="url(#wf-brassRim)" strokeWidth="5" />
-                <circle cx="250" cy="250" r="231" fill="url(#wf-dialFace)" stroke="#7c5823" strokeWidth="2.5" />
-                <circle cx="250" cy="250" r="174" fill="none" stroke="#8a652d" strokeWidth="1.5" strokeDasharray="4 3" opacity=".7" />
-                <circle cx="250" cy="250" r="164" fill="none" stroke="#5c4018" strokeWidth="2" />
-                <circle cx="250" cy="250" r="95" fill="none" stroke="#8a652d" strokeWidth="1" opacity=".4" />
-                <g aria-hidden="true">
-                  {CLOCK_TICKS.map((t) => <line key={t.key} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.stroke} strokeWidth={t.strokeWidth} />)}
-                  {CLOCK_NUMERALS.map((n) => <text key={n.key} x={n.x} y={n.y} textAnchor="middle" dominantBaseline="middle" fontFamily="Georgia,serif" fontSize="15" fontWeight="700" fill="#5c4018">{n.key}</text>)}
-                </g>
-                <text x="250" y="62" textAnchor="middle" dominantBaseline="middle" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Home</text>
-                <text x="358" y="93" textAnchor="middle" dominantBaseline="middle" transform="rotate(30,358,93)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">School</text>
-                <text x="427" y="193" textAnchor="middle" dominantBaseline="middle" transform="rotate(60,427,193)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Work</text>
-                <text x="440" y="310" textAnchor="middle" dominantBaseline="middle" transform="rotate(90,440,310)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Garden</text>
-                <text x="393" y="413" textAnchor="middle" dominantBaseline="middle" transform="rotate(120,393,413)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Sports</text>
-                <text x="300" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(150,300,468)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Away</text>
-                <text x="197" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(210,197,468)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Holiday</text>
-                <text x="107" y="413" textAnchor="middle" dominantBaseline="middle" transform="rotate(240,107,413)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Bed</text>
-                <text x="60" y="307" textAnchor="middle" dominantBaseline="middle" transform="rotate(270,60,307)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Friends</text>
-                <text x="73" y="193" textAnchor="middle" dominantBaseline="middle" transform="rotate(300,73,193)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Dentist</text>
-                <text x="142" y="93" textAnchor="middle" dominantBaseline="middle" transform="rotate(330,142,93)" fontFamily="Georgia,serif" fontSize="10.5" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Shop</text>
-                <text x="200" y="468" textAnchor="middle" dominantBaseline="middle" transform="rotate(180,200,468)" fontFamily="Georgia,serif" fontSize="9" fontWeight="700" letterSpacing=".08em" fill="#2e1d09">Notfall</text>
-                <circle cx="250" cy="250" r="82" fill="url(#wf-dialFace)" stroke="#8a652d" strokeWidth="1.5" />
-                <text x="250" y="244" textAnchor="middle" fontFamily="Georgia,serif" fontSize="13" fontWeight="700" letterSpacing=".1em" fill="#5c4018">COMING</text>
-                <text x="250" y="262" textAnchor="middle" fontFamily="Georgia,serif" fontSize="13" fontWeight="700" letterSpacing=".1em" fill="#5c4018">SOON</text>
-                <circle cx="250" cy="250" r="13" fill="url(#wf-brassRim)" stroke="#291c0b" strokeWidth="2" />
-                <circle cx="250" cy="250" r="5" fill="#291c0b" />
-              </svg>
-            </div>
-            <div className="wf-watch-legend" aria-hidden="true">
-              {people.slice(0, 8).map((person) => (
-                <div key={person.id} className="wf-watch-pill">
-                  <div className="wf-watch-dot" />
-                  <div>
-                    <div className="wf-watch-pill-name">{person.name}</div>
-                    <div className="wf-watch-pill-loc">Home</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Watch
+              people={people}
+              events={calendarHeld ? undefined : calendar?.watch}
+              workPersonId={calendar?.feeds?.find((feed) => feed.id === 'work')?.person?.id ?? null}
+              houseName={houseName}
+              now={now}
+            />
           </div>
 
           {/* Countdown — col 1, row 3 */}

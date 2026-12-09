@@ -29,10 +29,10 @@
   box-shadow: 3px 3px 0 var(--wall-shade-2);
 }
 .wf-hdr-icon {
-  width: 44px; height: 44px; flex-shrink: 0;
-  background: var(--bg); border-radius: 6px;
+  width: 60px; height: 60px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
 }
+.wf-hdr-crest { background: url('/wall/front/crest.webp') center / contain no-repeat; }
 .wf-hdr-brand { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
 .wf-hdr-name  { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.1; }
 .wf-hdr-sub   { font-size: 20px; color: var(--ink-2); letter-spacing: .18em; text-transform: uppercase; line-height: 1; }
@@ -89,31 +89,8 @@
 ====================================================== */
 .wf-watch {
   grid-column: 1; grid-row: 1 / 3;
-  display: flex; flex-direction: column; align-items: center;
-  padding: 16px 20px 12px;
+  padding: 16px 20px;
 }
-.wf-watch-top {
-  width: 100%; display: flex; align-items: center; justify-content: space-between;
-  flex-shrink: 0; margin-bottom: 10px;
-}
-.wf-watch-coming { font-size: 20px; color: var(--ink-2); }
-.wf-watch-clock {
-  flex: 1; min-height: 0; width: 100%;
-  display: flex; align-items: center; justify-content: center;
-}
-.wf-watch-clock svg { height: 100%; width: auto; max-width: 100%; display: block; }
-.wf-watch-legend {
-  width: 100%; flex-shrink: 0;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
-}
-.wf-watch-pill {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--surface-2); border-radius: 6px; padding: 7px 10px;
-  min-width: 0;
-}
-.wf-watch-dot   { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
-.wf-watch-pill-name { font-size: 20px; color: var(--ink); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wf-watch-pill-loc  { font-size: 20px; color: var(--ink-2); line-height: 1; }
 
 /* ======================================================
    COUNTDOWN — col 1, row 3

@@ -1186,6 +1186,8 @@ export type CalendarDayView = {
   voice_add?: CalendarVoiceAdd | null;
   /** The wall panel only: current weather and forecast (moved from map module). */
   weather?: MapWeather;
+  /** The wall panel only: events from now through the next fortnight, for the idle page's Watch (client/src/wall/watch). */
+  watch?: CalendarEvent[];
 };
 export type CalendarState = {
   feeds: CalendarFeed[];

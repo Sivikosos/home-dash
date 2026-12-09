@@ -197,13 +197,14 @@ describe('the independent review of H1 (calendar-h1-review.md)', () => {
     const old = Array.from({ length: 12 }, (_, n) => `b0${String(n).padStart(32, '0')}`);
     for (const id of old) {
       saved(h, id);
-      insertMirror(h, id, now - 60 * 86_400_000, 'Old picnic');
+      // Over a year back: before 1 January of this year, so outside the mirror whatever today is.
+      insertMirror(h, id, now - 400 * 86_400_000, 'Old picnic');
     }
     const dentist = `b0${'f'.repeat(32)}`;
     saved(h, dentist);
     insertMirror(h, dentist, now + 3 * 86_400_000, 'Dentist');
-    // On a phone, Dentist moved far past the mirror's sixty days.
-    const later = new Date(now + 300 * 86_400_000).toISOString();
+    // On a phone, Dentist moved far past the mirror's end (31 December next year is at most 730 days off).
+    const later = new Date(now + 800 * 86_400_000).toISOString();
     h.google.events.set(dentist, { id: dentist, summary: 'Dentist', status: 'confirmed', updated: new Date().toISOString(), start: { dateTime: later }, end: { dateTime: later } });
     h.google.answer = (call) => (call.url.startsWith(`${EVENTS}?singleEvents`) ? Response.json({ items: [] }) : undefined);
     await tick(h.app.db, now);

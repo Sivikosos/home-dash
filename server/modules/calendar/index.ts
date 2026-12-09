@@ -43,6 +43,7 @@ import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
 import * as weather from './weather.ts';
+import * as watch from './watch.ts';
 import { currentMapHomeAssistant as currentHomeAssistant } from '../../demo/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
@@ -188,6 +189,10 @@ function panelFor(ctx: ViewCtx) {
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
     ['weather', weather, () => weather.panelWeather(ctx.db, currentHomeAssistant(), ctx.today)],
+    ['watch', watch, () => {
+      const at = ctx.today.getTime();
+      return watch.panelWatch(ctx.db, at, ctx.userId || null, (view, from, to) => mergeDemoEvents(ctx.db, view, from, to, at));
+    }],
   ]);
 }
 
