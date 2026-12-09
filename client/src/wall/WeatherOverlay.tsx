@@ -4,27 +4,72 @@
  * page (FrontPage.tsx) and the main home board (WallHeader.tsx).
  *
  * Left: 7-day forecast cards + hourly strip (every 2 h, tap a day to reveal).
- * Right: search another city, recent city chips (localStorage), compact result.
+ *   Shows the home city by default; switches to any searched city while the
+ *   overlay is open. Closing and reopening always restores the home city.
+ * Right: search form + recent city name chips. Tapping a chip loads that city
+ *   on the left; a "← Home" link resets to the home city.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { WeatherLookupView } from '../api.ts';
 import type { WallPanel } from './contract.ts';
 import { houseDay } from './home/header.ts';
-import { degrees, skyWord } from './weather/sky.ts';
+import { degrees, skyMark, skyWord } from './weather/sky.ts';
+import { KitPicture } from './kit/KitPicture.tsx';
 import './weather-overlay.css';
 
 const RECENTS_KEY = 'burrow.weather.recents';
-const MAX_RECENTS = 5;
+const MAX_RECENTS = 10;
 
-const CONDITION_EMOJI: Record<string, string> = {
-  'clear-night': '🌙', sunny: '☀️', partlycloudy: '⛅', cloudy: '☁️',
-  fog: '🌫', rainy: '🌧', pouring: '🌧', hail: '🌨', lightning: '⛈',
-  'lightning-rainy': '⛈', snowy: '❄️', 'snowy-rainy': '🌨', windy: '💨',
-  'windy-variant': '💨', exceptional: '⚡',
-};
+function WxIcon({ condition, size }: { condition: string; size: number }) {
+  const mark = skyMark(condition) ?? 'clear';
+  return <KitPicture place="wx" name={mark} on="card" size={size} />;
+}
 
-function conditionEmoji(condition: string): string {
-  return CONDITION_EMOJI[condition] ?? '🌡';
+const KBD_ROWS = [
+  ['Q','W','E','R','T','Y','U','I','O','P'],
+  ['A','S','D','F','G','H','J','K','L'],
+  ['Z','X','C','V','B','N','M','⌫'],
+] as const;
+
+const PRESS_MS = 120;
+
+function kbdPress(cb: () => void) {
+  return (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    const btn = e.currentTarget;
+    btn.setAttribute('data-pressed', '');
+    setTimeout(() => btn.removeAttribute('data-pressed'), PRESS_MS);
+    cb();
+  };
+}
+
+function WallKeyboard({ onKey, onGo, onClose }: {
+  onKey: (key: string) => void;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="wd-kbd" onPointerDown={(e) => e.stopPropagation()}>
+      {KBD_ROWS.map((row, i) => (
+        <div key={i} className="wd-kbd-row">
+          {row.map((key) => (
+            <button
+              key={key}
+              className={`wd-kbd-key${key === '⌫' ? ' wd-kbd-key--wide' : ''}`}
+              onPointerDown={kbdPress(() => onKey(key === '⌫' ? 'Backspace' : key))}
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+      ))}
+      <div className="wd-kbd-row wd-kbd-row--bottom">
+        <button className="wd-kbd-space" onPointerDown={kbdPress(() => onKey(' '))}>Space</button>
+        <button className="wd-kbd-go" onPointerDown={kbdPress(onGo)}>Go</button>
+        <button className="wd-kbd-close" onPointerDown={kbdPress(onClose)}>✕</button>
+      </div>
+    </div>
+  );
 }
 
 function loadRecents(): string[] {
@@ -53,8 +98,6 @@ function isCurrentHour(time: string, now: Date, selectedDay: string, today: stri
   return currentHour >= slotHour && currentHour < slotHour + 2;
 }
 
-type AltState = WeatherLookupView | 'loading' | 'not-found';
-
 export function WeatherOverlay({ panel, now, onClose }: {
   panel: WallPanel | null;
   now: Date;
@@ -68,11 +111,15 @@ export function WeatherOverlay({ panel, now, onClose }: {
 
   const [selectedDay, setSelectedDay] = useState<string>(() => forecast[0]?.day ?? today);
   const [hourlyVisible, setHourlyVisible] = useState(false);
+  // Home city data fetched once on open (provides hourly for Nuremberg)
   const [defaultLookup, setDefaultLookup] = useState<WeatherLookupView | null>(null);
   const [lookupFailed, setLookupFailed] = useState(false);
-  const [altState, setAltState] = useState<AltState | null>(null);
+  // Searched city — when set, its data drives the left panel instead of the home city
+  const [altCity, setAltCity] = useState<WeatherLookupView | null>(null);
+  const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'not-found'>('idle');
   const [searchText, setSearchText] = useState('');
   const [recents, setRecents] = useState<string[]>(() => loadRecents());
+  const [kbdVisible, setKbdVisible] = useState(false);
 
   useEffect(() => {
     if (!cityName) return;
@@ -95,29 +142,50 @@ export function WeatherOverlay({ panel, now, onClose }: {
   const lookupCity = useCallback(async (city: string) => {
     const q = city.trim();
     if (!q) return;
-    setAltState('loading');
+    setSearchStatus('loading');
+    setHourlyVisible(false);
     try {
       const res = await fetch(`/api/panel/m/calendar/weather/lookup?city=${encodeURIComponent(q)}`);
-      if (!res.ok) { setAltState('not-found'); return; }
+      if (!res.ok) { setSearchStatus('not-found'); return; }
       const data = await res.json() as WeatherLookupView;
-      setAltState(data);
+      setAltCity(data);
+      setSearchStatus('idle');
+      setSelectedDay(data.forecast[0]?.day ?? today);
       saveRecent(data.cityName);
       setRecents(loadRecents());
-    } catch { setAltState('not-found'); }
+    } catch { setSearchStatus('not-found'); }
+  }, [today]);
+
+  const handleSearch = useCallback(() => { setKbdVisible(false); void lookupCity(searchText); }, [lookupCity, searchText]);
+
+  const handleKbdKey = useCallback((key: string) => {
+    if (key === 'Backspace') setSearchText((prev) => prev.slice(0, -1));
+    else setSearchText((prev) => prev.length < 17 ? prev + key : prev);
   }, []);
 
-  const handleSearch = useCallback(() => { void lookupCity(searchText); }, [lookupCity, searchText]);
+  const resetToHome = useCallback(() => {
+    setAltCity(null);
+    setSearchStatus('idle');
+    setHourlyVisible(false);
+    setSelectedDay((defaultLookup?.forecast ?? forecast)[0]?.day ?? today);
+  }, [defaultLookup, forecast, today]);
 
-  // Use freshly-fetched lookup forecast (always 7 days) once loaded; fall back to panel forecast.
-  const activeForecast = defaultLookup?.forecast ?? forecast;
+  // The city whose data is shown on the left
+  const displayLookup = altCity ?? defaultLookup;
+  const activeForecast = displayLookup?.forecast ?? forecast;
+  const activeCityName = displayLookup?.cityName ?? cityName;
+  // Current temperature for the Today card — prefer live reading over daily high
+  const currentTemp = displayLookup?.now?.temperature ?? weather?.now?.temperature ?? null;
   const todayEntry = activeForecast[0] ?? null;
   const futureDays = activeForecast.slice(1, 7);
   const daysGridCols = `1.6fr ${futureDays.map(() => '1fr').join(' ')}`;
 
-  const selectedHours = defaultLookup?.hourly.find((d) => d.day === selectedDay)?.hours ?? [];
+  const selectedHours = (displayLookup?.hourly ?? []).find((d) => d.day === selectedDay)?.hours ?? [];
   const selectedDayName = fullDayName(selectedDay, today);
 
   const stopProp = useCallback((e: React.MouseEvent | React.PointerEvent) => { e.stopPropagation(); }, []);
+
+  const activeChipCity = altCity?.cityName ?? null;
 
   return (
     <div
@@ -132,14 +200,17 @@ export function WeatherOverlay({ panel, now, onClose }: {
       </div>
 
       <div className="wd-body">
-        {/* ── Left: default city forecast ── */}
+        {/* ── Left: active city forecast ── */}
         <div className="wd-left">
-          {cityName ? (
-            <div className="wd-city-strip">
-              <span className="wd-city-name">{cityName}</span>
-              <span className="wd-city-date">{cityDateStr}</span>
-            </div>
-          ) : null}
+          <div className="wd-city-strip">
+            {activeCityName ? <span className="wd-city-name">{activeCityName}</span> : null}
+            <span className="wd-city-date">{cityDateStr}</span>
+            {altCity && cityName ? (
+              <button className="wd-city-home" onClick={resetToHome} aria-label={`Back to ${cityName}`}>
+                ← {cityName}
+              </button>
+            ) : null}
+          </div>
 
           <div className="wd-days" style={{ gridTemplateColumns: daysGridCols }}>
             {todayEntry ? (
@@ -149,8 +220,8 @@ export function WeatherOverlay({ panel, now, onClose }: {
                 aria-pressed={selectedDay === todayEntry.day && hourlyVisible}
               >
                 <div className="wd-today-label">Today</div>
-                <div className="wd-today-icon">{conditionEmoji(todayEntry.condition)}</div>
-                <div className="wd-today-temp">{degrees(todayEntry.high) ?? '—'}</div>
+                <div className="wd-today-icon"><WxIcon condition={todayEntry.condition} size={56} /></div>
+                <div className="wd-today-temp">{degrees(currentTemp) ?? '—'}</div>
                 <div className="wd-today-cond">{skyWord(todayEntry.condition) ?? todayEntry.condition}</div>
               </button>
             ) : null}
@@ -162,7 +233,7 @@ export function WeatherOverlay({ panel, now, onClose }: {
                 aria-pressed={selectedDay === day.day && hourlyVisible}
               >
                 <div className="wd-day-name">{dayLabel(day.day, today)}</div>
-                <div className="wd-day-icon">{conditionEmoji(day.condition)}</div>
+                <div className="wd-day-icon"><WxIcon condition={day.condition} size={40} /></div>
                 <div className="wd-day-high">{degrees(day.high) ?? '—'}</div>
                 <div className="wd-day-low">{degrees(day.low) ?? '—'}</div>
               </button>
@@ -181,7 +252,7 @@ export function WeatherOverlay({ panel, now, onClose }: {
                       data-now={isCurrentHour(h.time, now, selectedDay, today) ? '' : undefined}
                     >
                       <div className="wd-hour-time">{h.time}</div>
-                      <div className="wd-hour-icon">{conditionEmoji(h.condition)}</div>
+                      <div className="wd-hour-icon"><WxIcon condition={h.condition} size={24} /></div>
                       <div className="wd-hour-temp">{degrees(h.temperature) ?? '—'}</div>
                       {h.precipitation_probability !== null
                         ? <div className="wd-hour-rain">{h.precipitation_probability}%</div>
@@ -190,9 +261,9 @@ export function WeatherOverlay({ panel, now, onClose }: {
                   ))}
                 </div>
               </div>
-            ) : lookupFailed ? (
+            ) : !altCity && lookupFailed ? (
               <div className="wd-hourly-loading">Hourly unavailable</div>
-            ) : !defaultLookup ? (
+            ) : !altCity && !defaultLookup ? (
               <div className="wd-hourly-loading">Loading hourly…</div>
             ) : null
           ) : null}
@@ -201,7 +272,7 @@ export function WeatherOverlay({ panel, now, onClose }: {
         {/* ── Divider ── */}
         <div className="wd-rule" aria-hidden="true" />
 
-        {/* ── Right: city search ── */}
+        {/* ── Right: search + recent city names ── */}
         <div className="wd-right">
           <div className="wd-right-kicker">Check another city</div>
           <div className="wd-form">
@@ -210,12 +281,20 @@ export function WeatherOverlay({ panel, now, onClose }: {
               type="text"
               placeholder="City name…"
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              maxLength={17}
+              readOnly
+              onPointerDown={() => setKbdVisible(true)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
               aria-label="City name"
             />
             <button className="wd-btn" onClick={handleSearch}>Go</button>
           </div>
+
+          {searchStatus === 'loading' ? (
+            <div className="wd-result-state">Searching…</div>
+          ) : searchStatus === 'not-found' ? (
+            <div className="wd-result-state wd-result-state--error">City not found</div>
+          ) : null}
 
           {recents.length > 0 ? (
             <>
@@ -224,65 +303,30 @@ export function WeatherOverlay({ panel, now, onClose }: {
                 {recents.map((city) => (
                   <button
                     key={city}
-                    className="wd-chip"
-                    onClick={() => { setSearchText(city); void lookupCity(city); }}
+                    className={`wd-chip${activeChipCity?.toLowerCase() === city.toLowerCase() ? ' wd-chip--active' : ''}`}
+                    onClick={() => { void lookupCity(city); }}
                   >
                     {city}
                   </button>
                 ))}
               </div>
             </>
-          ) : null}
-
-          {altState === 'loading' ? (
-            <div className="wd-result-state">Loading…</div>
-          ) : altState === 'not-found' ? (
-            <div className="wd-result-empty">
-              <p>City not found</p>
-            </div>
-          ) : altState ? (
-            <div className="wd-result">
-              <div className="wd-result-city">{altState.cityName}</div>
-              {altState.now ? (
-                <div className="wd-result-now">
-                  <div className="wd-result-icon">{conditionEmoji(altState.now.condition)}</div>
-                  <div>
-                    <div className="wd-result-temp">{degrees(altState.now.temperature) ?? '—'}</div>
-                    <div className="wd-result-cond">{skyWord(altState.now.condition) ?? altState.now.condition}</div>
-                  </div>
-                </div>
-              ) : null}
-              <div className="wd-mini-forecast">
-                {altState.forecast.slice(0, 7).map((d) => (
-                  <div
-                    key={d.day}
-                    className="wd-mini-day"
-                    data-today={d.day === today ? '' : undefined}
-                  >
-                    <div className="wd-mini-name">
-                      {new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })}
-                    </div>
-                    <div className="wd-mini-icon">{conditionEmoji(d.condition)}</div>
-                    <div className="wd-mini-high">{degrees(d.high) ?? '—'}</div>
-                    <div className="wd-mini-low">{degrees(d.low) ?? '—'}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
           ) : (
             <div className="wd-result-empty">
-              {recents.length > 0 ? (
-                <p>Tap a recent city<br />or search a new one</p>
-              ) : (
-                <>
-                  <p>Type a city name<br />to see its forecast</p>
-                  <small>e.g. London · Berlin · Tokyo</small>
-                </>
-              )}
+              <p>Type a city name<br />to see its forecast</p>
+              <small>e.g. London · Berlin · Tokyo</small>
             </div>
           )}
         </div>
       </div>
+
+      {kbdVisible ? (
+        <WallKeyboard
+          onKey={handleKbdKey}
+          onGo={handleSearch}
+          onClose={() => setKbdVisible(false)}
+        />
+      ) : null}
     </div>
   );
 }

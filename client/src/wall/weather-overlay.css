@@ -93,6 +93,20 @@
   font-style: italic;
 }
 
+/* "← Nuremberg" reset link shown when an alt city is active */
+.wd-city-home {
+  margin-left: auto;
+  font-family: var(--wall-serif);
+  font-size: 20px;
+  color: var(--accent-ink);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
 /* horizontal row of day cards */
 .wd-days {
   height: 380px;
@@ -161,7 +175,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 44px;
   flex-shrink: 0;
 }
 
@@ -196,7 +209,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
   flex-shrink: 0;
 }
 
@@ -261,7 +273,14 @@
 }
 
 .wd-hour-icon {
-  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  background: var(--surface-3);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .wd-hour-temp {
@@ -349,9 +368,9 @@
 
 .wd-recents {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
 }
 
 .wd-chip {
@@ -369,12 +388,22 @@
   box-shadow: 2px 2px 0 var(--wall-shade-2);
 }
 
+.wd-chip--active {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* ── Empty / loading states ── */
 .wd-result-state {
   font-size: 20px;
   color: var(--on-bg-3);
   font-style: italic;
   padding: 12px 0;
+}
+
+.wd-result-state--error {
+  color: var(--crimson);
 }
 
 .wd-result-empty {
@@ -490,7 +519,14 @@
 }
 
 .wd-mini-icon {
-  font-size: 20px;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-3);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .wd-mini-high {
@@ -504,6 +540,107 @@
   font-size: 16px;
   color: var(--ink-2);
   line-height: 1;
+}
+
+/* ── On-screen keyboard ── */
+.wd-kbd {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1040px;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 6px 6px 0 var(--wall-shade-2);
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 55;
+}
+
+.wd-kbd-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wd-kbd-key {
+  width: 88px;
+  height: 72px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: none;
+  font-family: var(--wall-serif);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--wall-shade-2);
+  flex-shrink: 0;
+}
+
+.wd-kbd-key--wide {
+  width: 128px;
+  font-size: 22px;
+}
+
+.wd-kbd-row--bottom {
+  gap: 12px;
+}
+
+.wd-kbd-space {
+  flex: 1;
+  height: 72px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: none;
+  font-family: var(--wall-serif);
+  font-size: 22px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--wall-shade-2);
+}
+
+.wd-kbd-go {
+  width: 160px;
+  height: 72px;
+  background: var(--accent);
+  border-radius: 8px;
+  border: none;
+  font-family: var(--wall-serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--surface);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--wall-shade-2);
+  flex-shrink: 0;
+}
+
+.wd-kbd-close {
+  width: 88px;
+  height: 72px;
+  background: var(--surface-3);
+  border-radius: 8px;
+  border: none;
+  font-family: var(--wall-serif);
+  font-size: 26px;
+  color: var(--ink-2);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--wall-shade-2);
+  flex-shrink: 0;
+}
+
+.wd-kbd-key[data-pressed],
+.wd-kbd-space[data-pressed],
+.wd-kbd-go[data-pressed],
+.wd-kbd-close[data-pressed] {
+  box-shadow: none;
+  transform: translate(3px, 3px);
 }
 
 /* ── Weather pill trigger in the header ── */
