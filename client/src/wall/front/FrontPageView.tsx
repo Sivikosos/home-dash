@@ -435,7 +435,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               <>
                 <div className="wf-chore-hdr">
                   <span className="wall-front-kick">Chores</span>
-                  {board ? <span className="wf-chore-sub">{`${tasksPartLine(board)} · ${clock.time} ${clock.half}`}</span> : null}
+                  {board ? <span className="wf-chore-sub">{tasksPartLine(board)}</span> : null}
                 </div>
                 <div className="wall-front-girls wf-chore-rings" data-count={rings.length} ref={girlsRef}>
                   {rings.map((ring) => (
