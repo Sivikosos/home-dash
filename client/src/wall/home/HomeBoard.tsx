@@ -37,6 +37,7 @@ export function HomeBoard({
   onRing,
   onMemories,
   onNote,
+  onWeatherClick,
   under = false,
   pat,
   places = wallPlacesOn(),
@@ -51,6 +52,8 @@ export function HomeBoard({
   onMemories?: (src: string) => void;
   /** Open the family's note board full screen (the note place). */
   onNote?: () => void;
+  /** Open the weather detail overlay. */
+  onWeatherClick?: () => void;
   /** True while the memories viewer covers the board: it stays mounted, hidden and inert. */
   under?: boolean;
   pat: ReactNode;
@@ -64,7 +67,7 @@ export function HomeBoard({
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
-      <WallHeader now={now} lost={lost} weather={blocks?.calendar?.weather} places={shown} />
+      <WallHeader now={now} lost={lost} weather={blocks?.calendar?.weather} places={shown} onWeatherClick={onWeatherClick} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <MusicCard rooms={blocks?.music?.rooms} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />

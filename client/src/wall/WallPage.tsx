@@ -314,6 +314,7 @@ function WallStage() {
               under={memories !== null}
               pat={<PatButton />}
               places={placesOn}
+              onWeatherClick={() => setShowWeatherOverlay(true)}
             />
           )
           : (

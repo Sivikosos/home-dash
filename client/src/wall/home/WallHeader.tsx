@@ -14,6 +14,8 @@ export type WallHeaderProps = {
   weather?: MapWeather;
   /** The board's places that are on. */
   places?: readonly WallPlaceId[];
+  /** When provided, the weather pill becomes a button that opens the detail overlay. */
+  onWeatherClick?: () => void;
 };
 
 /**
@@ -50,7 +52,7 @@ export function WallHeader(props: WallHeaderProps) {
   return <HeaderRoomGate><WallHeaderRow {...props} /></HeaderRoomGate>;
 }
 
-function WallHeaderRow({ now, lost, weather, places = [] }: WallHeaderProps) {
+function WallHeaderRow({ now, lost, weather, places = [], onWeatherClick }: WallHeaderProps) {
   const clock = houseClock(now);
   const room = useHeaderRoom();
   const timers = room.timers;
@@ -66,7 +68,13 @@ function WallHeaderRow({ now, lost, weather, places = [] }: WallHeaderProps) {
       </div>
       {timers ? <TimerPills /> : null}
       {places.includes('timer') ? <div className="wall-place" data-place="timer"><TimerControl /></div> : null}
-      {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} /></div> : null}
+      {weatherOn ? (
+        <div className="wall-place" data-place="weather">
+          {onWeatherClick
+            ? <button className="wd-weather-trigger" onClick={onWeatherClick} aria-label="Open weather detail"><HeaderWeather weather={weather} now={now} /></button>
+            : <HeaderWeather weather={weather} now={now} />}
+        </div>
+      ) : null}
       <div className="wall-when">
         {dateUnder ? null : <div className="wall-date">{timers ? houseShortDate(now) : clock.date}</div>}
         <div className="wall-clock">{clock.time}<span>{clock.half}</span></div>
