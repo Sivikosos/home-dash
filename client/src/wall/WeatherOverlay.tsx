@@ -38,10 +38,6 @@ function saveRecent(city: string): void {
 
 function dayLabel(day: string, today: string): string {
   if (day === today) return 'Today';
-  const diff = Math.round(
-    (new Date(day + 'T12:00:00').getTime() - new Date(today + 'T12:00:00').getTime()) / 86_400_000,
-  );
-  if (diff === 1) return 'Tomorrow';
   return new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
 }
 
@@ -70,23 +66,24 @@ export function WeatherOverlay({ panel, now, onClose }: {
   const today = houseDay(now);
   const cityDateStr = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
-  const todayEntry = forecast[0] ?? null;
-  const futureDays = forecast.slice(1, 7);
-
   const [selectedDay, setSelectedDay] = useState<string>(() => forecast[0]?.day ?? today);
   const [hourlyVisible, setHourlyVisible] = useState(false);
   const [defaultLookup, setDefaultLookup] = useState<WeatherLookupView | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [altState, setAltState] = useState<AltState | null>(null);
   const [searchText, setSearchText] = useState('');
   const [recents, setRecents] = useState<string[]>(() => loadRecents());
 
   useEffect(() => {
     if (!cityName) return;
+    setLookupFailed(false);
     void (async () => {
-      const res = await fetch(`/api/panel/m/calendar/weather/lookup?city=${encodeURIComponent(cityName)}`);
-      if (!res.ok) return;
-      const data = await res.json() as WeatherLookupView;
-      setDefaultLookup(data);
+      try {
+        const res = await fetch(`/api/panel/m/calendar/weather/lookup?city=${encodeURIComponent(cityName)}`);
+        if (!res.ok) { setLookupFailed(true); return; }
+        const data = await res.json() as WeatherLookupView;
+        setDefaultLookup(data);
+      } catch { setLookupFailed(true); }
     })();
   }, [cityName]);
 
@@ -110,6 +107,12 @@ export function WeatherOverlay({ panel, now, onClose }: {
   }, []);
 
   const handleSearch = useCallback(() => { void lookupCity(searchText); }, [lookupCity, searchText]);
+
+  // Use freshly-fetched lookup forecast (always 7 days) once loaded; fall back to panel forecast.
+  const activeForecast = defaultLookup?.forecast ?? forecast;
+  const todayEntry = activeForecast[0] ?? null;
+  const futureDays = activeForecast.slice(1, 7);
+  const daysGridCols = `1.6fr ${futureDays.map(() => '1fr').join(' ')}`;
 
   const selectedHours = defaultLookup?.hourly.find((d) => d.day === selectedDay)?.hours ?? [];
   const selectedDayName = fullDayName(selectedDay, today);
@@ -138,7 +141,7 @@ export function WeatherOverlay({ panel, now, onClose }: {
             </div>
           ) : null}
 
-          <div className="wd-days">
+          <div className="wd-days" style={{ gridTemplateColumns: daysGridCols }}>
             {todayEntry ? (
               <button
                 className={`wd-day wd-day--today${selectedDay === todayEntry.day && hourlyVisible ? ' wd-day--selected' : ''}`}
@@ -187,6 +190,8 @@ export function WeatherOverlay({ panel, now, onClose }: {
                   ))}
                 </div>
               </div>
+            ) : lookupFailed ? (
+              <div className="wd-hourly-loading">Hourly unavailable</div>
             ) : !defaultLookup ? (
               <div className="wd-hourly-loading">Loading hourly…</div>
             ) : null
