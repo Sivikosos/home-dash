@@ -32,7 +32,7 @@
   width: 60px; height: 60px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
 }
-.wf-hdr-crest { background: url('/wall/front/crest.webp') center / contain no-repeat; }
+.wf-hdr-crest { background: url('/wall/front/crest.webp') center / contain no-repeat; align-self: stretch; width: 80px; height: auto; }
 .wf-hdr-brand { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
 .wf-hdr-name  { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.1; }
 .wf-hdr-sub   { font-size: 20px; color: var(--ink-2); letter-spacing: .18em; text-transform: uppercase; line-height: 1; }
